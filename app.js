@@ -119,9 +119,27 @@
 
  // ---------- UI ----------
  let statusFilter=SS.get('nx-filter')||'เป้าหมาย';
- function renderFilters(){const counts={};for(const r of index.records)counts[r.s.status]=(counts[r.s.status]||0)+1;const sh=showList();if(statusFilter!=='ทั้งหมด'&&!sh.includes(statusFilter))statusFilter=sh[0];
+ // v2.2.1: สลับ หมายจับ / เป้าหมายค้น
+ let kind=SS.get('nx-kind')==='targets'?'targets':'warrants',typeFilter=SS.get('nx-tfilter')||'';
+ const targets=()=>(index&&Array.isArray(index.targets)?index.targets:[]);
+ function renderKinds(){const box=$('#kinds');if(!box)return;const n=targets().length;box.hidden=!n;if(!n&&kind==='targets')kind='warrants';
+  box.innerHTML=`<button type="button" class="${kind==='warrants'?'on':''}" data-kind="warrants">👤 หมายจับ <b>${index.records.length}</b></button><button type="button" class="${kind==='targets'?'on':''}" data-kind="targets">🎯 เป้าหมายค้น <b>${n}</b></button>`;
+  $('#q').placeholder=kind==='targets'?'ค้นชื่อเป้า / ที่อยู่ / บุคคล / ร้าน':'ค้นชื่อ / เลขบัตร / เลขหมาย / เบอร์';}
+ function renderFilters(){renderKinds();if(kind==='targets'){const counts={};for(const r of targets())counts[r.type]=(counts[r.type]||0)+1;const types=Object.keys(counts);if(typeFilter&&!types.includes(typeFilter))typeFilter='';
+   $('#filters').innerHTML=['',...types].map(x=>`<button type="button" class="chip ${x===typeFilter?'on':''}" data-tfilter="${esc(x)}">${x?esc((targets().find(r=>r.type===x)||{}).icon||'')+' '+esc(x)+' '+counts[x]:'ทุกประเภท '+targets().length}</button>`).join('');return;}
+  const counts={};for(const r of index.records)counts[r.s.status]=(counts[r.s.status]||0)+1;const sh=showList();if(statusFilter!=='ทั้งหมด'&&!sh.includes(statusFilter))statusFilter=sh[0];
   $('#filters').innerHTML=[...sh,'ทั้งหมด'].map(s=>`<button type="button" class="chip ${s===statusFilter?'on':''}" data-filter="${esc(s)}">${esc(s)} ${s==='ทั้งหมด'?index.records.length:(counts[s]||0)}</button>`).join('');}
+ function searchTargets(){
+  const q=$('#q').value.trim().toLowerCase();SS.set('nx-q',$('#q').value);
+  let list=targets();if(typeFilter&&!q)list=list.filter(r=>r.type===typeFilter);if(q)list=list.filter(r=>String(r.k||'').includes(q));
+  list=list.slice().sort((a,b)=>String(a.mode).localeCompare(String(b.mode))||String(b.updated).localeCompare(String(a.updated)));
+  $('#searchMsg').textContent=list.length?`พบ ${list.length} เป้า`:'ไม่พบ';
+  $('#results').innerHTML=list.slice(0,120).map(r=>`<li><button type="button" data-tid="${esc(r.id)}">${r.p?`<img class="thumb" src="${esc(r.p)}" alt="">`:`<span class="thumb none">${esc(r.icon||'🎯')}</span>`}<span class="r-body"><span class="r-top"><b>${esc(r.title)}</b></span>
+   <span class="chips"><span class="chip st">${esc(r.icon||'')} ${esc(r.type||'ยังไม่ระบุประเภท')}</span><span class="chip ${r.mode==='หมายค้นที่ทำเสร็จแล้ว'?'yes':''}">${esc(r.status||r.mode)}</span>${r.hasProduct?'<span class="chip">📦 มีภาพสินค้า</span>':''}</span>
+   <span class="r-lines">${r.address?`<span>🏠 ${esc(r.address)}</span>`:''}${r.person?`<span>👤 ${esc(r.person)}</span>`:''}</span></span></button></li>`).join('');
+ }
  function search(){
+  if(kind==='targets')return searchTargets();
   const q=$('#q').value.trim().toLowerCase(),qd=q.replace(/\D/g,'');SS.set('nx-q',$('#q').value);
   let list=index.records;if(statusFilter!=='ทั้งหมด'&&!q)list=list.filter(r=>r.s.status===statusFilter);
   if(q)list=list.filter(r=>r.k.includes(q)||(qd.length>=4&&r.k.includes(qd)));
@@ -190,6 +208,24 @@
   setEditOpen(false);$('#pendNote').textContent='⏳ มีการแก้ไขจากเว็บ รอ NEXUS ในคอมรับเข้าแฟ้ม';renderPend();prepCard();
   history.pushState({id},'','#'+encodeURIComponent(id));
  }
+ // v2.2.1: หน้าเป้าหมายค้น (แบบเดียวกับหน้าหมายจับ) — ประเภท • ชื่อ ที่อยู่ ภาพ • รายละเอียด • ข้อกฎหมาย • จุดระวังชุดค้น
+ function targetText(r){const L=[`🎯 เป้าหมายค้น — ${r.type||''}`,`ชื่อเป้า: ${r.title}`];if(r.address)L.push(`ที่อยู่: ${r.address}`);if(r.person)L.push(`บุคคล: ${r.person}`);if(r.mapUrl)L.push(`แผนที่: ${r.mapUrl}`);
+  for(const [l,v] of r.details||[])L.push(`${l}: ${v}`);if((r.laws||[]).length){L.push('','ข้อกฎหมาย:');r.laws.forEach((x,i)=>L.push(`${i+1}. ${x}`));}if((r.watch||[]).length){L.push('','จุดระวังชุดค้น:');r.watch.forEach(x=>L.push(`• ${x}`));}return L.join('\n');}
+ async function openTarget(id){
+  const r=targets().find(x=>x.id===id);if(!r)return;current={...r,isTarget:true,s:{name:r.title,updated:r.updated},text:targetText(r)};show('detail');window.scrollTo(0,0);
+  const sec=(icon,title,body)=>body?`<section class="tg-sec"><h3>${icon} ${esc(title)}</h3>${body}</section>`:'';
+  const details=(r.details||[]).length?`<dl class="tg-dl">${r.details.map(([l,v])=>`<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'';
+  $('#card').innerHTML=`<div class="nx-web-head"><img src="emblem.jpg" alt=""><div><div class="sys">NEXUS · SEARCH TARGET</div><b>${esc(r.icon||'🎯')} เป้าหมายค้น · ${esc(r.type||'ยังไม่ระบุประเภท')}</b><span>${esc(r.mode)} · ${esc(r.status||'')}</span></div></div>
+   <div class="tg-card"><div class="tg-top"><div class="tg-photo" data-tg-photo>${r.p?`<img src="${esc(r.p)}" alt="ภาพเป้า">`:`<span>${esc(r.icon||'🎯')}</span><small>ไม่มีภาพเป้า</small>`}</div>
+    <div class="tg-main"><h2>${esc(r.title)}</h2>${r.address?`<p>🏠 ${esc(r.address)}</p>`:''}${r.person?`<p>👤 ${esc(r.person)}</p>`:''}${r.mapUrl?`<p><a href="${esc(r.mapUrl)}" target="_blank" rel="noopener">📍 เปิดแผนที่</a></p>`:''}${r.hasProduct?'<p class="tg-flag">📦 มีภาพสินค้า / ของที่ตรวจซื้อ (ดูในไฟล์ด้านล่าง)</p>':''}</div></div>
+    ${sec('📋','รายละเอียดเป้า',details)}${sec('📝','ข้อมูลล่าสุด',r.latest?`<p class="tg-pre">${esc(r.latest)}</p>`:'')}
+    ${sec('⚖️','ข้อกฎหมายที่เกี่ยวข้อง',(r.laws||[]).length?`<ol>${r.laws.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'')}${r.legal?`<p class="tg-pre">${esc(r.legal)}</p>`:''}
+    ${sec('⚠️','จุดที่ชุดค้นต้องระวัง',(r.watch||[]).length?`<ul class="tg-watch">${r.watch.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')}</div>`;
+  const files=current.files||[];
+  $('#files').innerHTML=files.length?'<b class="files-title">📎 ภาพและเอกสารของเป้า</b>'+files.map((f,i)=>`<div class="file-row"><span>${esc(f.label)}</span><button type="button" data-view="${i}">👁 ดูไฟล์</button><button type="button" class="ghost" data-dl="${i}">⬇️ ดาวน์โหลด</button></div>`).join(''):'<p class="msg">ไม่มีไฟล์แนบของเป้านี้</p>';
+  $('#editBtn').hidden=true;$('#pendNote').hidden=true;$('#edit').hidden=true;
+  history.pushState({tid:id},'','#t-'+encodeURIComponent(id));
+ }
  async function viewFile(i,download){const f=current.files[i];const btn=document.querySelector(download?`[data-dl="${i}"]`:`[data-view="${i}"]`);const old=btn?btn.textContent:'';if(btn){btn.textContent='กำลังโหลด…';btn.disabled=true;}
   try{const u=await fileUrl(f);const name=`${f.label}${/pdf/.test(f.type)?'.pdf':/png/.test(f.type)?'.png':/jpe?g/.test(f.type)?'.jpg':''}`;
    if(download){const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();return;}
@@ -202,7 +238,7 @@
  function closeSheet(){const s=$('#shareSheet');if(s)s.hidden=true;}
  async function openSheet(){
   const s=$('#shareSheet');s.hidden=false;const ib=$('#shareImage');const has=!!cardFile();
-  ib.hidden=!has;$('#shareNoImg').hidden=has;if(!has)return;
+  ib.hidden=!has;$('#shareNoImg').hidden=has||!!(current&&current.isTarget);if(!has)return;
   ib.disabled=true;ib.textContent='กำลังเตรียมภาพเป้า…';if(!cardPrep)prepCard();
   const file=await cardPrep;ib.disabled=!file;ib.textContent=file?'🖼️ แชร์ภาพเป้า':'เตรียมภาพไม่สำเร็จ';
  }
@@ -221,8 +257,9 @@
   try{await unlock($('#pw').value);$('#pw').value='';await loadIndex();m.textContent='';afterOpen();}
   catch(err){$('#pw').value='';m.textContent=err.status===401?'ต้องเข้าสู่ระบบ Microsoft ใหม่':err.status===404?'ยังไม่พบข้อมูลใน OneDrive — ตั้งรหัสเว็บในคอมก่อน':err.name==='OperationError'?'รหัสไม่ถูกต้อง (ตรวจว่าพิมพ์ภาษาอังกฤษ/ตัวเลขตรงกับที่ตั้งในคอม)':'เปิดไม่สำเร็จ: '+err.message;if(err.status===401)show('signin');}});
  $('#searchForm').addEventListener('submit',e=>{e.preventDefault();search();});
- $('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;statusFilter=b.dataset.filter;SS.set('nx-filter',statusFilter);$('#q').value='';renderFilters();search();});
- $('#results').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id);});
+ $('#filters').addEventListener('click',e=>{const tb=e.target.closest('[data-tfilter]');if(tb){typeFilter=tb.dataset.tfilter;SS.set('nx-tfilter',typeFilter);$('#q').value='';renderFilters();search();return;}const b=e.target.closest('[data-filter]');if(!b)return;statusFilter=b.dataset.filter;SS.set('nx-filter',statusFilter);$('#q').value='';renderFilters();search();});
+ $('#kinds')?.addEventListener('click',e=>{const b=e.target.closest('[data-kind]');if(!b)return;kind=b.dataset.kind;SS.set('nx-kind',kind);$('#q').value='';renderFilters();search();});
+ $('#results').addEventListener('click',e=>{const t=e.target.closest('button[data-tid]');if(t)return openTarget(t.dataset.tid);const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id);});
  $('#files').addEventListener('click',e=>{const v=e.target.closest('[data-view]');if(v)return viewFile(+v.dataset.view,false);const d=e.target.closest('[data-dl]');if(d)return viewFile(+d.dataset.dl,true);});
  $('#edit').addEventListener('submit',e=>{if(e.target.id==='editForm'){e.preventDefault();saveEdit(e.target);}});
  $('#edit').addEventListener('change',e=>{if(e.target.name==='work'){const l=$('#edit [data-end]');if(l)l.hidden=e.target.value!=='สิ้นสุด';}});
@@ -249,5 +286,5 @@
   show('unlock');$('#pw').focus();
  }
  boot();
- window.NEXUS_WEB={state:()=>({unlocked:!!dek,records:index?index.records.length:0,statuses:index?[...new Set(index.records.map(r=>r.s.status))]:[]}),outbox:()=>localInbox.slice(),current:()=>current&&{id:current.id,pend:current.pend||0,e:current.e}};
+ window.NEXUS_WEB={state:()=>({unlocked:!!dek,records:index?index.records.length:0,targets:targets().length,statuses:index?[...new Set(index.records.map(r=>r.s.status))]:[]}),outbox:()=>localInbox.slice(),current:()=>current&&{id:current.id,pend:current.pend||0,e:current.e}};
 })();
