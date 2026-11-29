@@ -110,5 +110,25 @@ code{background:#eef3fa;padding:1px 6px;border-radius:6px}
 .sheet-box .line{background:var(--line);width:100%}
 .sheet-box .line[disabled]{opacity:.6}
 .sheet-box .ghost{background:#fff;color:var(--navy);border:1px solid #c9d7eb}
+/* v2.2.1 เป้าหมายค้น */
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 0}
+.kinds button{min-height:42px;background:#fff;color:#10294B;border:1px solid #c9d7eb;font-weight:700}
+.kinds button.on{background:#10294B;color:#fff;border-color:#10294B}
+.kinds b{margin-left:6px;font-size:13px;opacity:.8}
+.tg-card{background:#fff;border:1px solid #d7e2f1;border-top:0;border-radius:0 0 14px 14px;padding:12px 14px;margin-bottom:12px}
+.tg-top{display:flex;gap:12px;align-items:flex-start}
+.tg-photo{width:120px;min-height:120px;flex:none;border-radius:12px;background:#eef3fa;border:1px solid #d7e2f1;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;text-align:center}
+.tg-photo img{width:100%;height:auto;display:block}
+.tg-photo span{font-size:38px}.tg-photo small{font-size:12px;color:#61758a}
+.tg-main{min-width:0;flex:1}.tg-main h2{margin:0 0 4px;font-size:19px}.tg-main p{margin:3px 0;font-size:14.5px}
+.tg-flag{color:#7a5200;font-weight:700}
+.tg-sec{margin-top:12px;padding-top:10px;border-top:1px dashed #d7e2f1}
+.tg-sec h3{margin:0 0 6px;font-size:15.5px}
+.tg-sec ol,.tg-sec ul{margin:0;padding-left:22px;display:grid;gap:4px;font-size:14px}
+.tg-dl{display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:4px 10px;margin:0;font-size:14px}
+.tg-dl dt{color:#4a5d75;font-weight:700}.tg-dl dd{margin:0;white-space:pre-wrap;word-break:break-word}
+.tg-watch{background:#fff8e6;border-radius:10px;padding:8px 8px 8px 26px!important}
+.tg-pre{white-space:pre-wrap;font-size:14px;margin:4px 0}
+@media (max-width:420px){.tg-photo{width:92px;min-height:92px}.tg-dl{grid-template-columns:1fr}.tg-dl dt{margin-top:4px}}
 /* v2.2.1 หัวรายงานหน้าแฟ้ม */
 .nx-web-head{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px 14px 0 0;background:linear-gradient(115deg,#0b1d3a,#132f5c);border-bottom:3px solid #38bdf8;color:#fff}.nx-web-head img{width:54px;height:54px;border-radius:50%;flex:none;object-fit:cover}.nx-web-head .sys{font-size:10.5px;font-weight:800;letter-spacing:1.5px;color:#38bdf8}.nx-web-head b{display:block;font-size:17px;color:#fff}.nx-web-head span{display:block;font-size:12px;color:#9fc3f5}.nx-web-head+.v213-card{border-top-left-radius:0;border-top-right-radius:0}
