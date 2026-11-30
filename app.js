@@ -197,7 +197,38 @@
  }
  const cardFile=()=>(current&&current.files||[]).find(f=>f.fileId===CARD_FILE);
  let cardPrep=null;
- function prepCard(){const f=cardFile();if(!f){cardPrep=Promise.resolve(null);return;}const id=current.id;cardPrep=fileBlob(f).then(b=>id===current?.id?new File([b],`NEXUS ${current.s.name}.jpg`.replace(/[\\/:*?"<>|]/g,' '),{type:'image/jpeg'}):null).catch(()=>null);}
+ // v2.2.2: ภาพเป้าหมายค้นสำหรับส่ง LINE — วาดในเครื่องจากข้อมูลที่ถอดรหัสแล้ว ไม่ส่งข้อมูลไปที่อื่น
+ function segs(t){try{return [...new Intl.Segmenter('th',{granularity:'word'}).segment(t)].map(x=>x.segment);}catch{return [...t];}}
+ function wrapLines(c,text,w){const out=[];for(const para of String(text||'').split('\n')){let line='';for(const s of segs(para)){if(line&&c.measureText(line+s).width>w){out.push(line.trimEnd());line=s.trimStart();}else line+=s;}out.push(line);}return out;}
+ const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src;});
+ async function targetCard(r){
+  const W=1080,P=48,MAXH=7000,cv=document.createElement('canvas');cv.width=W;cv.height=MAXH;const c=cv.getContext('2d');
+  const F='"Sarabun","Leelawadee UI","Tahoma",sans-serif',TW=W-2*P;
+  c.fillStyle='#f4f7fb';c.fillRect(0,0,W,MAXH);
+  const g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0b1d3a');g.addColorStop(1,'#132f5c');c.fillStyle=g;c.fillRect(0,0,W,176);c.fillStyle='#38bdf8';c.fillRect(0,176,W,8);
+  try{const em=await loadImg('emblem.jpg');c.save();c.beginPath();c.arc(P+55,88,55,0,7);c.clip();c.drawImage(em,P,33,110,110);c.restore();}catch{}
+  c.fillStyle='#38bdf8';c.font=`800 22px ${F}`;c.fillText('NEXUS · SEARCH TARGET',P+135,62);
+  c.fillStyle='#fff';c.font=`700 38px ${F}`;c.fillText(`${r.icon||'🎯'} เป้าหมายค้น · ${r.type||'ยังไม่ระบุประเภท'}`,P+135,112);
+  c.fillStyle='#9fc3f5';c.font=`24px ${F}`;c.fillText(`${r.mode||''}${r.status?' · '+r.status:''}`,P+135,150);
+  let y=214,img=null;const ph=(r.files||[]).find(f=>f.role==='target'&&/^image\//.test(f.type||''));
+  try{if(ph)img=await loadImg(await fileUrl(ph));}catch{}
+  if(!img&&r.p){try{img=await loadImg(r.p);}catch{}}
+  if(img){const s=Math.min(TW/img.width,760/img.height);const w=img.width*s,h=img.height*s;c.fillStyle='#fff';c.fillRect(P,y,TW,h+24);c.drawImage(img,P+(TW-w)/2,y+12,w,h);y+=h+40;}
+  c.fillStyle='#0b1d3a';c.font=`700 44px ${F}`;for(const l of wrapLines(c,r.title,TW)){y+=54;c.fillText(l,P,y);}y+=8;
+  const line=(t,color)=>{c.font=`30px ${F}`;c.fillStyle=color||'#1e293b';for(const l of wrapLines(c,t,TW)){y+=42;c.fillText(l,P,y);}};
+  if(r.address)line('🏠 '+r.address);if(r.person)line('👤 '+r.person);if(r.hasProduct)line('📦 มีภาพสินค้า / ของที่ตรวจซื้อ','#7a5200');
+  const sect=(title,items,bg)=>{if(!items.length||y>MAXH-400)return;y+=30;c.fillStyle='#0b3568';c.fillRect(P,y,TW,3);y+=46;c.font=`700 32px ${F}`;c.fillText(title,P,y);y+=6;c.font=`27px ${F}`;
+   for(const t of items){const ls=wrapLines(c,t,TW-36);if(bg){c.fillStyle=bg;c.fillRect(P,y+8,TW,ls.length*37+14);}c.fillStyle='#1e293b';y+=6;for(const l of ls){y+=37;if(y<MAXH-120)c.fillText(l,P+18,y);}y+=10;}};
+  sect('📋 รายละเอียดเป้า',(r.details||[]).map(([l,v])=>`${l}: ${v}`));
+  sect('📝 ข้อมูลล่าสุด',r.latest?[r.latest]:[]);
+  sect('⚖️ ข้อกฎหมายที่เกี่ยวข้อง',(r.laws||[]).map((x,i)=>`${i+1}. ${x}`));
+  sect('⚠️ จุดที่ชุดค้นต้องระวัง',(r.watch||[]).map(x=>'• '+x),'#fff8e6');
+  y=Math.min(y+56,MAXH-40);c.fillStyle='#64748b';c.font=`22px ${F}`;c.fillText(`NEXUS by TOTO • กก.สส.3 บก.สส.ภ.1 • ${new Date().toLocaleString('th-TH')}`,P,y);y+=34;
+  const out=document.createElement('canvas');out.width=W;out.height=y;out.getContext('2d').drawImage(cv,0,0);
+  const b=await new Promise(ok=>out.toBlob(ok,'image/jpeg',0.9));if(!b)return null;
+  return new File([b],`NEXUS เป้า ${r.title}.jpg`.replace(/[\\/:*?"<>|]/g,' '),{type:'image/jpeg'});
+ }
+ function prepCard(){if(current&&current.isTarget){const id=current.id;cardPrep=targetCard(current).then(f=>id===current?.id?f:null).catch(()=>null);return;}const f=cardFile();if(!f){cardPrep=Promise.resolve(null);return;}const id=current.id;cardPrep=fileBlob(f).then(b=>id===current?.id?new File([b],`NEXUS ${current.s.name}.jpg`.replace(/[\\/:*?"<>|]/g,' '),{type:'image/jpeg'}):null).catch(()=>null);}
  async function open(id){
   current=index.records.find(r=>r.id===id);if(!current)return;show('detail');window.scrollTo(0,0);
   $('#card').innerHTML='<div class="nx-web-head"><img src="emblem.jpg" alt=""><div><div class="sys">NEXUS · WARRANT &amp; TARGET INTELLIGENCE</div><b>บุคคลเป้าหมายตามหมายจับ</b><span>กก.สส.3 บก.สส.ภ.1 · ข้อมูลเพื่อการสืบสวนและติดตามตัว</span></div></div>'+current.html;
@@ -223,7 +254,7 @@
     ${sec('⚠️','จุดที่ชุดค้นต้องระวัง',(r.watch||[]).length?`<ul class="tg-watch">${r.watch.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')}</div>`;
   const files=current.files||[];
   $('#files').innerHTML=files.length?'<b class="files-title">📎 ภาพและเอกสารของเป้า</b>'+files.map((f,i)=>`<div class="file-row"><span>${esc(f.label)}</span><button type="button" data-view="${i}">👁 ดูไฟล์</button><button type="button" class="ghost" data-dl="${i}">⬇️ ดาวน์โหลด</button></div>`).join(''):'<p class="msg">ไม่มีไฟล์แนบของเป้านี้</p>';
-  $('#editBtn').hidden=true;$('#pendNote').hidden=true;$('#edit').hidden=true;
+  $('#editBtn').hidden=true;$('#pendNote').hidden=true;$('#edit').hidden=true;cardPrep=null;
   history.pushState({tid:id},'','#t-'+encodeURIComponent(id));
  }
  async function viewFile(i,download){const f=current.files[i];const btn=document.querySelector(download?`[data-dl="${i}"]`:`[data-view="${i}"]`);const old=btn?btn.textContent:'';if(btn){btn.textContent='กำลังโหลด…';btn.disabled=true;}
@@ -237,8 +268,8 @@
  // ---------- ส่งต่อ LINE: ข้อความ หรือ ภาพเป้า ----------
  function closeSheet(){const s=$('#shareSheet');if(s)s.hidden=true;}
  async function openSheet(){
-  const s=$('#shareSheet');s.hidden=false;const ib=$('#shareImage');const has=!!cardFile();
-  ib.hidden=!has;$('#shareNoImg').hidden=has||!!(current&&current.isTarget);if(!has)return;
+  const s=$('#shareSheet');s.hidden=false;const ib=$('#shareImage');const has=!!cardFile()||!!(current&&current.isTarget);
+  ib.hidden=!has;$('#shareNoImg').hidden=has;if(!has)return;
   ib.disabled=true;ib.textContent='กำลังเตรียมภาพเป้า…';if(!cardPrep)prepCard();
   const file=await cardPrep;ib.disabled=!file;ib.textContent=file?'🖼️ แชร์ภาพเป้า':'เตรียมภาพไม่สำเร็จ';
  }
