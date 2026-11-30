@@ -120,12 +120,15 @@
  // ---------- UI ----------
  let statusFilter=SS.get('nx-filter')||'เป้าหมาย';
  // v2.2.1: สลับ หมายจับ / เป้าหมายค้น
- let kind=SS.get('nx-kind')==='targets'?'targets':'warrants',typeFilter=SS.get('nx-tfilter')||'';
+ let kind=['targets','tools'].includes(SS.get('nx-kind'))?SS.get('nx-kind'):'warrants',typeFilter=SS.get('nx-tfilter')||'';
  const targets=()=>(index&&Array.isArray(index.targets)?index.targets:[]);
- function renderKinds(){const box=$('#kinds');if(!box)return;const n=targets().length;box.hidden=!n;if(!n&&kind==='targets')kind='warrants';
-  box.innerHTML=`<button type="button" class="${kind==='warrants'?'on':''}" data-kind="warrants">👤 หมายจับ <b>${index.records.length}</b></button><button type="button" class="${kind==='targets'?'on':''}" data-kind="targets">🎯 เป้าหมายค้น <b>${n}</b></button>`;
+ // v2.2.2: แท็บ 🧰 เครื่องมือ (tools.js) — แสดงเสมอ
+ function renderKinds(){const box=$('#kinds');if(!box)return;const n=targets().length;const hasTools=!!window.NEXUS_TOOLS;box.hidden=!n&&!hasTools;if(!n&&kind==='targets')kind='warrants';if(!hasTools&&kind==='tools')kind='warrants';
+  box.classList.toggle('three',!!n&&hasTools);
+  box.innerHTML=`<button type="button" class="${kind==='warrants'?'on':''}" data-kind="warrants">👤 หมายจับ <b>${index.records.length}</b></button>${n?`<button type="button" class="${kind==='targets'?'on':''}" data-kind="targets">🎯 เป้าหมายค้น <b>${n}</b></button>`:''}${hasTools?`<button type="button" class="${kind==='tools'?'on':''}" data-kind="tools">🧰 เครื่องมือ</button>`:''}`;
+  $('#searchForm').hidden=kind==='tools';
   $('#q').placeholder=kind==='targets'?'ค้นชื่อเป้า / ที่อยู่ / บุคคล / ร้าน':'ค้นชื่อ / เลขบัตร / เลขหมาย / เบอร์';}
- function renderFilters(){renderKinds();if(kind==='targets'){const counts={};for(const r of targets())counts[r.type]=(counts[r.type]||0)+1;const types=Object.keys(counts);if(typeFilter&&!types.includes(typeFilter))typeFilter='';
+ function renderFilters(){renderKinds();if(kind==='tools'){$('#filters').innerHTML='';return;}if(kind==='targets'){const counts={};for(const r of targets())counts[r.type]=(counts[r.type]||0)+1;const types=Object.keys(counts);if(typeFilter&&!types.includes(typeFilter))typeFilter='';
    $('#filters').innerHTML=['',...types].map(x=>`<button type="button" class="chip ${x===typeFilter?'on':''}" data-tfilter="${esc(x)}">${x?esc((targets().find(r=>r.type===x)||{}).icon||'')+' '+esc(x)+' '+counts[x]:'ทุกประเภท '+targets().length}</button>`).join('');return;}
   const counts={};for(const r of index.records)counts[r.s.status]=(counts[r.s.status]||0)+1;const sh=showList();if(statusFilter!=='ทั้งหมด'&&!sh.includes(statusFilter))statusFilter=sh[0];
   $('#filters').innerHTML=[...sh,'ทั้งหมด'].map(s=>`<button type="button" class="chip ${s===statusFilter?'on':''}" data-filter="${esc(s)}">${esc(s)} ${s==='ทั้งหมด'?index.records.length:(counts[s]||0)}</button>`).join('');}
@@ -139,6 +142,7 @@
    <span class="r-lines">${r.address?`<span>🏠 ${esc(r.address)}</span>`:''}${r.person?`<span>👤 ${esc(r.person)}</span>`:''}</span></span></button></li>`).join('');
  }
  function search(){
+  if(kind==='tools'){$('#searchMsg').textContent='';try{window.NEXUS_TOOLS.render($('#results'));}catch{}return;}
   if(kind==='targets')return searchTargets();
   const q=$('#q').value.trim().toLowerCase(),qd=q.replace(/\D/g,'');SS.set('nx-q',$('#q').value);
   let list=index.records;if(statusFilter!=='ทั้งหมด'&&!q)list=list.filter(r=>r.s.status===statusFilter);
@@ -195,6 +199,12 @@
   }catch(err){msg.textContent=err.status===401?'ต้องเข้าสู่ระบบ Microsoft ใหม่เพื่ออนุญาตการแก้ไข':'บันทึกไม่สำเร็จ: '+err.message;if(err.status===401){LS.del('nx-scope');setTimeout(()=>{if(confirm('ต้องเข้าสู่ระบบ Microsoft ใหม่ 1 ครั้งเพื่ออนุญาตการแก้ไข — ไปเลยไหม?'))login();},50);}}
   finally{btn.disabled=false;}
  }
+ // v2.2.2: เช็กลิสต์บุคคล (จากคอม) — ดูอย่างเดียว
+ const CL_ST={found:['✅','ตรวจแล้วพบ'],none:['⛔','ตรวจแล้วไม่พบ'],todo:['⏳','ยังไม่ตรวจ']};
+ function clHtml(cl){if(!Array.isArray(cl)||!cl.length)return '';const done=cl.filter(x=>x[1]!=='todo').length;
+  return `<details class="cl-web"><summary>✅ เช็กลิสต์ตรวจสอบ <b>${done}/${cl.length}</b><span class="cl-bar"><i data-w="${Math.round(done/cl.length*100)}"></i></span></summary><ol>${cl.map(([l,s,n])=>`<li class="st-${esc(s)}"><span>${esc(l)}</span><em>${(CL_ST[s]||CL_ST.todo).join(' ')}</em>${n?`<small>${esc(n)}</small>`:''}</li>`).join('')}</ol><p class="hint">แก้เช็กลิสต์ได้ที่ NEXUS ในคอม (เครื่องมือ → เช็กลิสต์บุคคล)</p></details>`;}
+ // CSP ห้าม style="" ในหน้า — ตั้งความกว้างแถบผ่านสคริปต์
+ const bars=root=>(root||document).querySelectorAll('[data-w]').forEach(i=>{i.style.width=Math.max(0,Math.min(100,+i.dataset.w||0))+'%';});
  const cardFile=()=>(current&&current.files||[]).find(f=>f.fileId===CARD_FILE);
  let cardPrep=null;
  // v2.2.2: ภาพเป้าหมายค้นสำหรับส่ง LINE — วาดในเครื่องจากข้อมูลที่ถอดรหัสแล้ว ไม่ส่งข้อมูลไปที่อื่น
@@ -238,7 +248,7 @@
  function prepCard(){if(current&&current.isTarget){const id=current.id;cardPrep=targetCard(current).then(f=>id===current?.id?f:null).catch(()=>null);return;}const f=cardFile();if(!f){cardPrep=Promise.resolve(null);return;}const id=current.id;cardPrep=fileBlob(f).then(b=>id===current?.id?withHead(b,`NEXUS ${current.s.name}.jpg`.replace(/[\\/:*?"<>|]/g,' ')):null).catch(()=>null);}
  async function open(id){
   current=index.records.find(r=>r.id===id);if(!current)return;show('detail');window.scrollTo(0,0);
-  $('#card').innerHTML='<div class="nx-web-head"><img src="emblem.jpg" alt=""><div><div class="sys">NEXUS · WARRANT &amp; TARGET INTELLIGENCE</div><b>บุคคลเป้าหมายตามหมายจับ</b><span>กก.สส.3 บก.สส.ภ.1 · ข้อมูลเพื่อการสืบสวนและติดตามตัว</span></div></div>'+current.html;
+  $('#card').innerHTML='<div class="nx-web-head"><img src="emblem.jpg" alt=""><div><div class="sys">NEXUS · WARRANT &amp; TARGET INTELLIGENCE</div><b>บุคคลเป้าหมายตามหมายจับ</b><span>กก.สส.3 บก.สส.ภ.1 · ข้อมูลเพื่อการสืบสวนและติดตามตัว</span></div></div>'+current.html+clHtml(current.cl);bars($('#card'));
   const files=(current.files||[]).filter(f=>f.fileId!==CARD_FILE);
   $('#files').innerHTML=files.length?'<b class="files-title">📎 ไฟล์ในแฟ้ม</b>'+files.map(f=>{const i=current.files.indexOf(f);return `<div class="file-row"><span>${esc(f.label)}</span><button type="button" data-view="${i}">👁 ดูไฟล์</button><button type="button" class="ghost" data-dl="${i}">⬇️ ดาวน์โหลด</button></div>`;}).join(''):'<p class="msg">ไม่มีไฟล์แนบในแฟ้มนี้</p>';
   const box=document.querySelector('[data-v213-photo]');
@@ -324,5 +334,9 @@
   show('unlock');$('#pw').focus();
  }
  boot();
+ // v2.2.2: ให้ tools.js ใช้ไฟล์เข้ารหัสได้ (รหัสกล้องต้องใส่รหัสเว็บซ้ำก่อนเปิด)
+ async function verifyPw(pw){try{const k=JSON.parse(new TextDecoder().decode(await getFile('key.json')));const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const kek=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64d(k.salt),iterations:k.iter},base,{name:'AES-GCM',length:256},false,['decrypt']);await aesOpen(kek,b64d(k.blob));return true;}catch{return false;}}
+ window.NEXUS_WEB_K={verifyPw,openEnc:async rel=>JSON.parse(new TextDecoder().decode(await gunzip(await aesOpen(dek,await getFile(rel))))),meta:()=>(index&&index.meta)||{},records:()=>(index?index.records:[]),open:id=>open(id),esc,loadImg,bars};
  window.NEXUS_WEB={state:()=>({unlocked:!!dek,records:index?index.records.length:0,targets:targets().length,statuses:index?[...new Set(index.records.map(r=>r.s.status))]:[]}),outbox:()=>localInbox.slice(),current:()=>current&&{id:current.id,pend:current.pend||0,e:current.e}};
 })();
