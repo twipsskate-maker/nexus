@@ -201,15 +201,22 @@
  function segs(t){try{return [...new Intl.Segmenter('th',{granularity:'word'}).segment(t)].map(x=>x.segment);}catch{return [...t];}}
  function wrapLines(c,text,w){const out=[];for(const para of String(text||'').split('\n')){let line='';for(const s of segs(para)){if(line&&c.measureText(line+s).width>w){out.push(line.trimEnd());line=s.trimStart();}else line+=s;}out.push(line);}return out;}
  const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src;});
+ // หัว NEXUS แบบเดียวกับหัวหน้าเว็บ — กว้าง W สูง 184*(W/1080)
+ const HEAD_F='"Sarabun","Leelawadee UI","Tahoma",sans-serif';
+ async function drawHead(c,W,sys,title,sub){const k=W/1080,P=48*k;c.save();
+  const g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0b1d3a');g.addColorStop(1,'#132f5c');c.fillStyle=g;c.fillRect(0,0,W,176*k);c.fillStyle='#38bdf8';c.fillRect(0,176*k,W,8*k);
+  try{const em=await loadImg('emblem.jpg');c.save();c.beginPath();c.arc(P+55*k,88*k,55*k,0,7);c.clip();c.drawImage(em,P,33*k,110*k,110*k);c.restore();}catch{}
+  const x=P+135*k,mw=W-x-P;c.fillStyle='#38bdf8';c.font=`800 ${22*k}px ${HEAD_F}`;c.fillText(sys,x,62*k,mw);
+  c.fillStyle='#fff';c.font=`700 ${38*k}px ${HEAD_F}`;c.fillText(title,x,112*k,mw);
+  c.fillStyle='#9fc3f5';c.font=`${24*k}px ${HEAD_F}`;c.fillText(sub,x,150*k,mw);c.restore();}
+ async function withHead(blob,name){const u=URL.createObjectURL(blob);try{const img=await loadImg(u);const W=img.naturalWidth,H=Math.round(184*W/1080);const c=document.createElement('canvas');c.width=W;c.height=H+img.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,c.height);
+   await drawHead(x,W,'NEXUS · WARRANT & TARGET INTELLIGENCE','บุคคลเป้าหมายตามหมายจับ','กก.สส.3 บก.สส.ภ.1 · ข้อมูลเพื่อการสืบสวนและติดตามตัว');x.drawImage(img,0,H);
+   const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.9));return new File([b||blob],name,{type:'image/jpeg'});}catch{return new File([blob],name,{type:'image/jpeg'});}finally{URL.revokeObjectURL(u);}}
  async function targetCard(r){
   const W=1080,P=48,MAXH=7000,cv=document.createElement('canvas');cv.width=W;cv.height=MAXH;const c=cv.getContext('2d');
   const F='"Sarabun","Leelawadee UI","Tahoma",sans-serif',TW=W-2*P;
   c.fillStyle='#f4f7fb';c.fillRect(0,0,W,MAXH);
-  const g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0b1d3a');g.addColorStop(1,'#132f5c');c.fillStyle=g;c.fillRect(0,0,W,176);c.fillStyle='#38bdf8';c.fillRect(0,176,W,8);
-  try{const em=await loadImg('emblem.jpg');c.save();c.beginPath();c.arc(P+55,88,55,0,7);c.clip();c.drawImage(em,P,33,110,110);c.restore();}catch{}
-  c.fillStyle='#38bdf8';c.font=`800 22px ${F}`;c.fillText('NEXUS · SEARCH TARGET',P+135,62);
-  c.fillStyle='#fff';c.font=`700 38px ${F}`;c.fillText(`${r.icon||'🎯'} เป้าหมายค้น · ${r.type||'ยังไม่ระบุประเภท'}`,P+135,112);
-  c.fillStyle='#9fc3f5';c.font=`24px ${F}`;c.fillText(`${r.mode||''}${r.status?' · '+r.status:''}`,P+135,150);
+  await drawHead(c,W,'NEXUS · SEARCH TARGET',`${r.icon||'🎯'} เป้าหมายค้น · ${r.type||'ยังไม่ระบุประเภท'}`,`${r.mode||''}${r.status?' · '+r.status:''}`);
   let y=214,img=null;const ph=(r.files||[]).find(f=>f.role==='target'&&/^image\//.test(f.type||''));
   try{if(ph)img=await loadImg(await fileUrl(ph));}catch{}
   if(!img&&r.p){try{img=await loadImg(r.p);}catch{}}
@@ -228,7 +235,7 @@
   const b=await new Promise(ok=>out.toBlob(ok,'image/jpeg',0.9));if(!b)return null;
   return new File([b],`NEXUS เป้า ${r.title}.jpg`.replace(/[\\/:*?"<>|]/g,' '),{type:'image/jpeg'});
  }
- function prepCard(){if(current&&current.isTarget){const id=current.id;cardPrep=targetCard(current).then(f=>id===current?.id?f:null).catch(()=>null);return;}const f=cardFile();if(!f){cardPrep=Promise.resolve(null);return;}const id=current.id;cardPrep=fileBlob(f).then(b=>id===current?.id?new File([b],`NEXUS ${current.s.name}.jpg`.replace(/[\\/:*?"<>|]/g,' '),{type:'image/jpeg'}):null).catch(()=>null);}
+ function prepCard(){if(current&&current.isTarget){const id=current.id;cardPrep=targetCard(current).then(f=>id===current?.id?f:null).catch(()=>null);return;}const f=cardFile();if(!f){cardPrep=Promise.resolve(null);return;}const id=current.id;cardPrep=fileBlob(f).then(b=>id===current?.id?withHead(b,`NEXUS ${current.s.name}.jpg`.replace(/[\\/:*?"<>|]/g,' ')):null).catch(()=>null);}
  async function open(id){
   current=index.records.find(r=>r.id===id);if(!current)return;show('detail');window.scrollTo(0,0);
   $('#card').innerHTML='<div class="nx-web-head"><img src="emblem.jpg" alt=""><div><div class="sys">NEXUS · WARRANT &amp; TARGET INTELLIGENCE</div><b>บุคคลเป้าหมายตามหมายจับ</b><span>กก.สส.3 บก.สส.ภ.1 · ข้อมูลเพื่อการสืบสวนและติดตามตัว</span></div></div>'+current.html;
