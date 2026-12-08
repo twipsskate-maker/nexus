@@ -104,5 +104,5 @@ async function readCameraFiles(files) {
   stations.forEach(s => { s.station = s.station || s.group; const m = mapFor(s.group); s.mapUrl = m ? m.url : ''; s.mapLabel = m ? m.label : ''; });
   return { files: used, maps, stations };
 }
-window.TRACE_XLSX = { readCameraFiles, readXlsx, stationsFromLines };
+window.TRACE_XLSX = { readCameraFiles, readXlsx, stationsFromLines, stationsFromSheet };
 })();
