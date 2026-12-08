@@ -99,7 +99,11 @@ async function boot(msg) {
   try { r = await ST.load(); }
   catch (e) {
     if (e.message === 'login') { ST.signOut(); return boot('การเข้าสู่ระบบหมดอายุ กรุณาเข้าสู่ระบบใหม่'); }
-    const c = ST.cache.get(); if (!c) { lockScreen(`<div class="warn" style="margin-top:14px">เชื่อมต่อไม่ได้ และเครื่องนี้ยังไม่มีสำเนา — ต่อเน็ตแล้วลองใหม่</div><button id="retry" style="margin-top:10px">ลองใหม่</button>`); $('#retry').onclick = () => boot(); return; }
+    const c = ST.cache.get(); if (!c) {
+      const why = String(e && e.message || e || '').slice(0, 160), net = /fetch|load failed|network/i.test(why);
+      lockScreen(`<div class="warn" style="margin-top:14px">${net ? 'ต่อ OneDrive ไม่ได้ (เน็ต/สัญญาณ)' : 'โหลดข้อมูลจาก OneDrive ไม่สำเร็จ'} และเครื่องนี้ยังไม่มีสำเนา<br><small>สาเหตุ: ${esc(why || 'ไม่ทราบ')}</small></div>
+        <div class="row" style="justify-content:center;margin-top:10px"><button id="retry">ลองใหม่</button><button id="relogin">เข้าสู่ระบบ Microsoft ใหม่</button></div>`);
+      $('#retry').onclick = () => boot(); $('#relogin').onclick = () => { ST.signOut(); boot(); }; return; }
     r = { text: c.text, etag: c.etag }; S.readOnly = true;
   }
   S.remote = r; S.restoreUp = false;

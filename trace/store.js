@@ -59,9 +59,11 @@ async function head() {
 }
 async function load() {
   if (TEST) { const r = await fetch('/_test/vault', { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return { text: await r.text(), etag: r.headers.get('etag') }; }
-  const meta = await gfetch(GRAPH + enc(FILE)); if (meta.status === 404) return null; if (!meta.ok) throw err('net ' + meta.status);
+  let meta; try { meta = await gfetch(GRAPH + enc(FILE)); } catch (e) { if (e.message === 'login') throw e; throw err('ขั้นอ่านข้อมูลไฟล์: ' + e.message); }
+  if (meta.status === 404) return null; if (!meta.ok) throw err(`Graph ${meta.status} ` + ((await meta.json().catch(() => ({}))).error?.code || ''));
   const j = await meta.json(); const url = j['@microsoft.graph.downloadUrl'] || j['@content.downloadUrl'];
-  const r = url ? await fetch(url, { cache: 'no-store' }) : await gfetch(GRAPH + enc(FILE) + ':/content'); if (!r.ok) throw err('net ' + r.status);
+  let r; try { r = url ? await fetch(url, { cache: 'no-store' }) : await gfetch(GRAPH + enc(FILE) + ':/content'); } catch (e) { if (e.message === 'login') throw e; throw err(`ขั้นดาวน์โหลด (${url ? new URL(url).hostname : 'graph'}): ` + e.message); }
+  if (!r.ok) throw err('ดาวน์โหลด ' + r.status);
   return { text: await r.text(), etag: j.eTag };
 }
 // บันทึก: etag=null คือสร้างใหม่ (ห้ามทับไฟล์ที่มีอยู่) / มี etag = ต้องตรงกับฉบับล่าสุด ไม่งั้น conflict
