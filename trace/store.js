@@ -78,8 +78,26 @@ async function save(text, etag) {
   if (!r.ok) throw err('net ' + r.status);
   return (await r.json()).eTag;
 }
+// ไฟล์เสริม (เข้ารหัสแล้ว) ในโฟลเดอร์เดียวกัน เช่น trace-points.json — บันทึกทับทั้งไฟล์ (นำเข้าใหม่ = แทนชุดเดิม)
+const fileOf = name => `${C.folder || 'NEXUS-TRACE'}/${name}`;
+async function headExtra(name) {
+  if (TEST) { const r = await fetch('/_test/file?meta=1&n=' + encodeURIComponent(name), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
+  const r = await gfetch(GRAPH + enc(fileOf(name)) + '?$select=eTag,size'); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).eTag;
+}
+async function loadExtra(name) {
+  if (TEST) { const r = await fetch('/_test/file?n=' + encodeURIComponent(name), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return { text: await r.text(), etag: r.headers.get('etag') }; }
+  const meta = await gfetch(GRAPH + enc(fileOf(name))); if (meta.status === 404) return null; if (!meta.ok) throw err('net ' + meta.status);
+  const j = await meta.json(); const url = j['@microsoft.graph.downloadUrl'] || j['@content.downloadUrl'];
+  const r = url ? await fetch(url, { cache: 'no-store' }) : await gfetch(GRAPH + enc(fileOf(name)) + ':/content'); if (!r.ok) throw err('net ' + r.status);
+  return { text: await r.text(), etag: j.eTag };
+}
+async function saveExtra(name, text) {
+  if (TEST) { const r = await fetch('/_test/file?n=' + encodeURIComponent(name), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text }); if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
+  const r = await gfetch(GRAPH + enc(fileOf(name)) + ':/content', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text });
+  if (!r.ok) throw err('net ' + r.status); return (await r.json()).eTag;
+}
 // สำเนาเข้ารหัสในเครื่อง (ใช้ดูตอนไม่มีเน็ต — อ่านอย่างเดียว)
 const cache = { get: () => { try { return JSON.parse(LS.get('tr-cache') || 'null'); } catch { return null; } }, set: (text, etag) => LS.set('tr-cache', JSON.stringify({ text, etag, at: new Date().toISOString() })) };
 
-window.TRACE_STORE = { TEST, login, handleRedirect, signOut, signedIn, head, load, save, cache, configured: TEST || !!C.clientId, file: FILE };
+window.TRACE_STORE = { TEST, login, handleRedirect, signOut, signedIn, head, load, save, cache, headExtra, loadExtra, saveExtra, configured: TEST || !!C.clientId, file: FILE };
 })();

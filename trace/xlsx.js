@@ -1,9 +1,9 @@
 /* NEXUS TRACE — อ่านไฟล์รหัสกล้อง ตร. (Excel .xlsx / .txt) ในเบราว์เซอร์
-   ตรรกะเดียวกับ NEXUS camera-book.cjs v2.2.2 — ไฟล์ไม่ถูกส่งไปไหน อ่านในเครื่องแล้วเข้ารหัสลงตู้ข้อมูล */
+   ตัวอ่านหลักของกล้อง ตร. (NEXUS เลิกใช้ตัวอ่านนี้แล้วตั้งแต่ R29) — รองรับเซลล์ผสาน (สถานีเดียวหลายบัญชี) · ไฟล์ไม่ถูกส่งไปไหน อ่านในเครื่องแล้วเข้ารหัสลงตู้ข้อมูล */
 (() => {
 'use strict';
 async function inflateRaw(bytes) { const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return new Uint8Array(await new Response(s).arrayBuffer()); }
-async function unzip(buf) {
+async function unzip(buf, want = /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/.+\.xml)$/) {
   const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength); let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 70000); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw Error('not a zip');
@@ -13,7 +13,7 @@ async function unzip(buf) {
     const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
     const name = td.decode(buf.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
     const lnl = v.getUint16(lo + 26, true), lxl = v.getUint16(lo + 28, true), start = lo + 30 + lnl + lxl, data = buf.subarray(start, start + csize);
-    if (!/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/.+\.xml)$/.test(name)) continue;
+    if (!want.test(name)) continue;
     out[name] = method === 0 ? data : method === 8 ? await inflateRaw(data) : null;
   }
   return out;
@@ -104,5 +104,5 @@ async function readCameraFiles(files) {
   stations.forEach(s => { s.station = s.station || s.group; const m = mapFor(s.group); s.mapUrl = m ? m.url : ''; s.mapLabel = m ? m.label : ''; });
   return { files: used, maps, stations };
 }
-window.TRACE_XLSX = { readCameraFiles, readXlsx, stationsFromLines, stationsFromSheet };
+window.TRACE_XLSX = { readCameraFiles, readXlsx, stationsFromLines, stationsFromSheet, unzip };
 })();

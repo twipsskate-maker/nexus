@@ -83,7 +83,7 @@ const idleMs = () => (+(V.data?.settings?.idleMin) || 10) * 60000;
 ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(ev => addEventListener(ev, () => { S.lastAct = Date.now(); }, { passive: true }));
 setInterval(() => { if (V.unlocked && Date.now() - S.lastAct > idleMs()) lockNow('ล็อกอัตโนมัติเพราะไม่ได้ใช้งาน'); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && V.unlocked && Date.now() - S.lastAct > idleMs()) lockNow('ล็อกอัตโนมัติเพราะไม่ได้ใช้งาน'); });
-async function lockNow(msg) { try { await flush(); } catch {} V.lock(); S.shown.clear(); $('#dlg').open && $('#dlg').close(); $('#view').innerHTML = ''; boot(msg); }
+async function lockNow(msg) { try { await flush(); } catch {} V.lock(); S.shown.clear(); if (window.TRACE_POINTS) window.TRACE_POINTS.clearMem(); $('#dlg').open && $('#dlg').close(); $('#view').innerHTML = ''; boot(msg); }
 $('#lockBtn').onclick = () => lockNow();
 
 function lockScreen(html) { const l = $('#lock'); l.hidden = false; $('#lockBody').innerHTML = html; }
@@ -143,7 +143,7 @@ function unlockScreen(msg) {
   const form = $('#unlockForm'); let useRk = false; let fails = +(sessionStorage.getItem('tr-fails') || 0);
   $('#useRk').onclick = () => { useRk = !useRk; $('#pwLabel').textContent = useRk ? 'รหัสกู้คืน (ตัวอักษร 24 ตัว)' : 'รหัสผ่าน'; const i = form.pw; i.type = useRk ? 'text' : 'password'; i.value = ''; i.focus(); $('#lockMsg').textContent = ''; $('#useRk').textContent = useRk ? 'กลับไปใช้รหัสผ่าน' : 'ลืมรหัสผ่าน? ใช้รหัสกู้คืน'; };
   if ($('#freshSetup')) $('#freshSetup').onclick = () => { if (confirm('เริ่มข้อมูลว่างใหม่ทั้งหมด? สำเนาในเครื่องนี้จะไม่ถูกใช้ (ยังไม่ถูกลบจนกว่าจะบันทึกครั้งแรก)')) { S.restoreUp = false; S.remote = null; setupScreen(); } };
-  $('#msOut').onclick = async () => { if (confirm('ออกจากบัญชี Microsoft ในเครื่องนี้ และลบสำเนาในเครื่อง? (ยกเลิกการจดจำเครื่องนี้ด้วย)')) { ST.signOut(); if (DEV()) await DEV().forget(); boot(); } };
+  $('#msOut').onclick = async () => { if (confirm('ออกจากบัญชี Microsoft ในเครื่องนี้ และลบสำเนาในเครื่อง? (ยกเลิกการจดจำเครื่องนี้ด้วย)')) { ST.signOut(); if (DEV()) await DEV().forget(); if (window.TRACE_POINTS) await window.TRACE_POINTS.forgetLocal(); boot(); } };
   form.onsubmit = async e => {
     e.preventDefault(); const m = $('#lockMsg');
     const wait = +(sessionStorage.getItem('tr-wait') || 0) - Date.now(); if (wait > 0) { m.textContent = `ใส่รหัสผิดหลายครั้ง โปรดรอ ${Math.ceil(wait / 1000)} วินาที`; return; }
@@ -316,10 +316,79 @@ function contactFor(x) { // ข้อมูลติดต่อจากชุ�
   const k = nk(x.name).replace(/^(สน|สภ)/, ''); if (!k) return null;
   return V.list('stations').find(s => nk(s.stationName || s.stationDisplay).replace(/^(สน|สภ)/, '') === k) || null;
 }
+// ---------- หากล้อง ตร. ใกล้จุด (ข้อมูลจุดติดตั้งจากไฟล์แผนที่ .kmz) ----------
+const PT = () => window.TRACE_POINTS;
+const stKey = s => nk(String(s || '').replace(/\s*\(บัญชีที่ \d+\)$/, '')).replace(/^(สน|สภ)/, '');
+function ptCounts() { const m = new Map(); const P = PT(); if (P && P.S.state === 'ready') for (const p of P.S.all) { const k = stKey(p.station); if (k) m.set(k, (m.get(k) || 0) + 1); } return m; }
+const fmtM = m => m < 1000 ? `${Math.round(m)} ม.` : `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} กม.`;
+const gq = p => `${p.lat},${p.lng}`;
+function ptHtml() {
+  if (!PT()) return '';
+  const R = S.ptR || 500;
+  return `<details class="card pt-card" id="ptCard"${S.ptOpen === false ? '' : ' open'}><summary><b>📍 หากล้อง ตร. ใกล้จุดเกิดเหตุ</b></summary>
+   <div class="search" style="margin-top:8px"><input type="search" id="ptQ" value="${esc(S.ptQ || '')}" placeholder="วางลิงก์ Google Maps / พิกัด หรือพิมพ์ชื่อจุด รหัสกล้อง สน." autocomplete="off" enterkeyhint="search"><button type="button" class="pri" data-pt="go">ค้นหา</button></div>
+   <div class="row" style="align-items:center"><button type="button" data-pt="gps">📡 ตำแหน่งปัจจุบัน</button><span class="muted">รัศมี</span><span class="chips" style="margin:0">${[200, 500, 1000, 2000].map(r => `<button type="button" class="${R === r ? 'on' : ''}" data-pr="${r}">${r >= 1000 ? r / 1000 + ' กม.' : r + ' ม.'}</button>`).join('')}</span></div>
+   <div id="ptRes" role="status" style="margin-top:8px"></div></details>`;
+}
+function ptBind() {
+  const i = $('#ptQ'); if (!i) return;
+  i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); S.ptQ = i.value; S.ptAt = null; ptRun(); } };
+  i.oninput = () => { S.ptQ = i.value; S.ptAt = null; };
+  $('#ptCard').ontoggle = e => { S.ptOpen = e.target.open; };
+  ptRun();
+}
+async function ptRun() {
+  const box = $('#ptRes'), P = PT(); if (!box || !P) return;
+  if (P.S.state !== 'ready' && P.S.state !== 'error') { box.innerHTML = '<p class="muted">กำลังโหลดข้อมูลจุดติดตั้งกล้อง…</p>'; await P.ensure(V); const v = $('#view'); if (S.tab === 'cams' && v && $('#ptRes')) return renderCams(v); return; }
+  if (P.S.state === 'error') { box.innerHTML = `<div class="warn">โหลดข้อมูลจุดกล้องไม่สำเร็จ <button type="button" data-pt="reload">ลองใหม่</button><br><small>${esc(P.S.err)}</small></div>`; return; }
+  if (!P.S.all.length) { box.innerHTML = '<p class="muted">ยังไม่มีข้อมูลจุดติดตั้งกล้อง — ไปที่ ⚙️ ตั้งค่า → นำเข้า แล้วเลือกไฟล์แผนที่กล้อง (.kmz) จากโฟลเดอร์ 73_แผนที่กล้องวงจรปิด</p>'; return; }
+  const q = String(S.ptQ || '').trim(), R = S.ptR || 500;
+  const at = S.ptAt || P.coords(q);
+  const info = `<small class="muted">ข้อมูล ${P.S.all.length.toLocaleString('th-TH')} จุด จาก ${P.S.layers.length} แผนที่${P.S.offline ? ' · ไม่มีอินเทอร์เน็ต (ใช้สำเนาในเครื่อง)' : ''}</small>`;
+  if (!q && !at) { box.innerHTML = `<p class="muted">วางลิงก์หรือพิกัดจุดเกิดเหตุ หรือกด 📡 ตำแหน่งปัจจุบัน เพื่อดูกล้อง ตร. รอบจุด · พิมพ์ชื่อถนน/ซอย รหัสกล้อง หรือชื่อ สน. เพื่อค้นหา</p>${info}`; return; }
+  if (!at && /goo\.gl|maps\.app/i.test(q)) { box.innerHTML = '<div class="warn">ลิงก์แบบย่ออ่านพิกัดไม่ได้ — เปิดลิงก์ใน Google Maps แล้วกดค้างที่หมุดเพื่อคัดลอกพิกัด (เช่น 13.7563, 100.5018) แล้ววางที่ช่องนี้</div>'; return; }
+  const list = at ? P.nearest(P.S.all, at, R) : P.search(P.S.all, q);
+  S.ptList = list; S.ptLast = at ? { at, R } : { q };
+  const head = at ? `<div class="ok">พบกล้อง ตร. <b>${list.length}${list.length >= 60 ? '+' : ''} จุด</b> ในรัศมี ${fmtM(R)} จากจุด ${esc(gq(at))}${list.length ? ` · ใกล้สุด ${fmtM(list[0].m)}` : ''}</div>
+     <div class="row" style="margin-top:6px"><button type="button" data-pt="incident">🗺️ จุดเกิดเหตุใน Google Maps</button>${list.length ? '<button type="button" data-pt="copyall">📋 คัดลอกรายการ (รายงาน)</button>' : ''}</div>`
+    : `<div class="ok">ผลค้นหา "${esc(q)}" ${list.length}${list.length >= 80 ? '+' : ''} จุด</div>`;
+  const credSt = new Set(V.list('creds').filter(x => x.kind === 'camera').map(x => stKey(x.name)));
+  box.innerHTML = head + `<div class="list" style="margin-top:8px">${list.map((p, i) => `<article class="item pt-item${p.bad ? ' pt-bad' : ''}">
+     <div class="item-h"><div><b>${esc(p.place || '(ไม่มีชื่อจุด)')}</b><br><small class="muted">${esc([p.station, p.unit, p.source].filter(Boolean).join(' · '))}</small></div>${p.m != null ? `<span class="tag">${fmtM(p.m)}</span>` : ''}</div>
+     <small>${p.n > 1 ? `${p.n} กล้อง · ` : ''}${esc(p.type || '')}${p.st ? ` <span class="${p.bad ? 'pt-st-bad' : 'pt-st-ok'}">${p.bad ? '⚠ ' : '✓ '}${esc(p.st)}</span>` : ''}</small>
+     ${p.ids.length ? `<div class="kv"><span class="k">รหัสกล้อง</span><code>${esc(p.ids.join(', '))}</code><span></span><button type="button" data-pc="${i}">คัดลอก</button></div>` : ''}
+     ${p.officer || p.tel || p.where ? `<small class="muted">${esc([p.where, p.officer && 'ผู้รับผิดชอบ: ' + p.officer, p.tel && 'โทร ' + p.tel].filter(Boolean).join(' · '))}</small>` : ''}
+     <div class="acts"><button type="button" data-pm="${i}">🗺️ ดูจุดนี้</button><button type="button" data-pn="${i}">🧭 นำทาง</button>${credSt.has(stKey(p.station)) ? `<button type="button" data-pk="${i}">🔐 รหัสเข้าระบบ ${esc(p.station)}</button>` : ''}</div></article>`).join('') || '<div class="empty">ไม่พบจุดกล้อง — ลองขยายรัศมี หรือพิมพ์คำค้นให้สั้นลง</div>'}</div>${info}`;
+}
+function ptText() {
+  const L = S.ptList || [], x = S.ptLast || {}; if (!x.at) return '';
+  return [`กล้อง ตร. ใกล้จุด ${gq(x.at)} รัศมี ${fmtM(x.R)} พบ ${L.length} จุด`, ...L.map((p, i) => `${i + 1}) ${p.place} (${[p.station, p.unit].filter(Boolean).join(' ')}) ระยะ ${fmtM(p.m)}${p.ids.length ? ` รหัส ${p.ids.join(', ')}` : ''}${p.st ? ` [${p.st}]` : ''}\n   https://maps.google.com/?q=${gq(p)}`)].join('\n');
+}
+async function ptClick(e, v) {
+  const P = PT(); const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pr) { S.ptR = +b.dataset.pr; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return ptRun(); }
+  const p = (S.ptList || [])[+(b.dataset.pc ?? b.dataset.pm ?? b.dataset.pn ?? b.dataset.pk)];
+  if (b.dataset.pc != null && p) return copyText(p.ids.join(', '), 'รหัสกล้อง');
+  if (b.dataset.pm != null && p) return openUrl(`https://www.google.com/maps/search/?api=1&query=${gq(p)}`);
+  if (b.dataset.pn != null && p) return openUrl(`https://www.google.com/maps/dir/?api=1&destination=${gq(p)}`);
+  if (b.dataset.pk != null && p) { S.camQ = p.station.replace(/^(สน|สภ)\./, ''); S.camG = ''; renderCams(v); const el = $('#q'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const a = b.dataset.pt;
+  if (a === 'go') { S.ptQ = $('#ptQ').value; S.ptAt = null; return ptRun(); }
+  if (a === 'reload') { await P.ensure(V, true); return renderCams(v); }
+  if (a === 'incident' && S.ptLast && S.ptLast.at) return openUrl(`https://www.google.com/maps/search/?api=1&query=${gq(S.ptLast.at)}`);
+  if (a === 'copyall') return copyText(ptText(), 'รายการกล้อง');
+  if (a === 'gps') {
+    if (!navigator.geolocation) return toast('อุปกรณ์นี้ไม่รองรับการระบุตำแหน่ง');
+    toast('กำลังระบุตำแหน่ง…');
+    navigator.geolocation.getCurrentPosition(pos => { S.ptAt = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) }; S.ptQ = gq(S.ptAt); const i = $('#ptQ'); if (i) i.value = S.ptQ; ptRun(); },
+      () => toast('ไม่สามารถระบุตำแหน่งได้ — โปรดอนุญาตการเข้าถึงตำแหน่ง'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+}
 function renderCams(v) {
   const units = camUnits(), total = units.reduce((n, u) => n + u.items.length, 0), q = nk(S.camQ);
   const U = units.find(u => u.name === S.camG);
-  const card = x => { const c = contactFor(x); return itemCard(x).replace('</article>', c && c.lineId ? `<div class="kv"><span class="k">ติดต่อ</span><code>${esc(c.lineId)}</code><span></span><button type="button" data-ce="${esc(c.lineId)}">คัดลอก</button></div></article>` : '</article>'); };
+  const pc = ptCounts();
+  const card = x => { const c = contactFor(x), n = pc.get(stKey(x.name)) || 0; return itemCard(x).replace('</article>', (c && c.lineId ? `<div class="kv"><span class="k">ติดต่อ</span><code>${esc(c.lineId)}</code><span></span><button type="button" data-ce="${esc(c.lineId)}">คัดลอก</button></div>` : '') + (n ? `<div class="acts"><button type="button" data-pst="${esc(x.name.replace(/\s*\(บัญชีที่ \d+\)$/, ''))}">📍 จุดติดตั้งกล้องของสถานีนี้ (${n} จุด)</button></div>` : '') + '</article>'); };
   const unitHead = u => `<div class="card cam-unit"><div class="item-h"><div><span class="kicker">${esc(u.area || 'พื้นที่')}</span><h3 style="margin:2px 0">${esc(u.name)}</h3><small class="muted">${u.items.length} สถานี</small></div>${u.url ? `<button type="button" class="pri" data-mu="${esc(u.url)}">🗺️ เปิดแผนที่กล้อง</button>` : '<small class="muted">ยังไม่มีลิงก์แผนที่</small>'}</div></div>`;
   let body;
   if (q) {
@@ -333,11 +402,16 @@ function renderCams(v) {
       || '<div class="empty">ยังไม่มีข้อมูลกล้อง — ไปที่ ⚙️ ตั้งค่า → นำเข้า → เลือกไฟล์ "แผนที่กล้อง ตร. ….xlsx" (และไฟล์ .txt ถ้ามี)</div>';
   }
   v.innerHTML = `<h2>🔐 กล้อง ตร. — รหัสเข้าระบบและแผนที่</h2>
+   ${ptHtml()}
+   <h3 class="cam-area" style="margin-top:16px">🔐 รหัสเข้าระบบกล้องรายสถานี</h3>
    <div class="search"><input type="search" id="q" value="${esc(S.camQ)}" placeholder="ค้นหา สน./สภ./หน่วย เช่น คูคต, หัวหมาก, น.4" autocomplete="off"><button type="button" class="gold" data-a="add">＋ เพิ่ม</button></div>
    <p class="muted">${total} สถานี · ${units.length} หน่วย · เลือกหน่วยเพื่อดูรหัสผ่านของแต่ละสถานี กดคัดลอกแล้วเปิดแผนที่ได้ทันที (รหัสผ่านซ่อนไว้ กด 👁 เพื่อดู · คลิปบอร์ดจะล้างอัตโนมัติใน 30 วินาที)</p>${body}
    ${V.list('stations').length ? '<p style="margin-top:14px"><button type="button" class="ghost" data-go-maps>📇 ข้อมูลติดต่อพื้นที่กล้อง (ชุดเดิม)</button></p>' : ''}`;
   const qi = $('#q'); qi.oninput = () => { S.camQ = qi.value; const pos = qi.selectionStart; renderCams(v); const n = $('#q'); n.focus(); try { n.setSelectionRange(pos, pos); } catch {} };
+  ptBind(v);
   v.onclick = async e => {
+    if (e.target.closest('#ptCard')) return ptClick(e, v);
+    const ps = e.target.closest('[data-pst]'); if (ps) { S.ptQ = ps.dataset.pst; S.ptAt = null; S.ptOpen = true; scrollTo(0, 0); return renderCams(v); }
     const un = e.target.closest('[data-unit]'); if (un) { S.camG = un.dataset.unit; scrollTo(0, 0); return renderCams(v); }
     if (e.target.closest('[data-go-maps]')) return setTab('maps');
     const ce = e.target.closest('[data-ce]'); if (ce) return copyText(ce.dataset.ce, '');
@@ -455,7 +529,9 @@ function planCams(d) {
   return plan;
 }
 async function analyzeImport(files) {
-  const out = { cams: null, seed: null, history: null, backup: null, errors: [] };
+  const out = { cams: null, seed: null, history: null, backup: null, points: null, errors: [] };
+  const kFiles = files.filter(f => /\.km[lz]$/i.test(f.name));
+  if (kFiles.length && window.TRACE_POINTS) { try { out.points = await window.TRACE_POINTS.readFiles(kFiles); if (!out.points.length) out.errors.push('ไม่พบจุดกล้องในไฟล์แผนที่ (.kmz/.kml)'); } catch { out.errors.push('ไม่สามารถอ่านไฟล์แผนที่ (.kmz/.kml) ได้'); } }
   const camFiles = files.filter(f => /\.(xlsx|txt)$/i.test(f.name));
   if (camFiles.length) { try { out.cams = await window.TRACE_XLSX.readCameraFiles(camFiles); out.camPlan = planCams(out.cams); } catch { out.errors.push('ไม่สามารถอ่านไฟล์ Excel/ข้อความได้'); } }
   for (const f of files.filter(f => /\.json$/i.test(f.name))) {
@@ -512,6 +588,21 @@ async function restoreFrom(text, password) {
   B.lock(); changed();
 }
 
+async function ptSettings() {
+  const el = $('#ptSet'), P = PT(); if (!el || !P) return;
+  await P.ensure(V); if (!$('#ptSet')) return;
+  if (P.S.state === 'error') { el.innerHTML = `<div class="warn">โหลดข้อมูลไม่สำเร็จ: ${esc(P.S.err)}</div>`; return; }
+  const L = P.S.layers;
+  el.innerHTML = L.length ? `<p class="muted">รวม ${P.S.all.length.toLocaleString('th-TH')} จุด · เก็บเข้ารหัสที่ <code>OneDrive\\NEXUS-TRACE\\trace-points.json</code>${P.S.savedAt ? ` · ปรับปรุง ${esc(fmtDate(P.S.savedAt))}` : ''}</p>
+    <table class="t"><tr><th>แผนที่</th><th>หน่วย</th><th>จุด</th><th>กล้องมีปัญหา</th><th></th></tr>${L.map((l, i) => `<tr><td>${esc(l.layer)}<br><small class="muted">${esc(l.source)}${l.at ? ' · ' + esc(fmtDate(l.at)) : ''}</small></td><td>${esc(l.unit)}</td><td>${l.points.length.toLocaleString('th-TH')}</td><td>${l.points.filter(p => p.bad).length.toLocaleString('th-TH')}</td><td><button type="button" class="danger" data-pdel="${i}">ลบ</button></td></tr>`).join('')}</table>
+    <small class="muted">นำเข้าไฟล์ใหม่ได้ที่ 📥 นำเข้า (แผนที่ชื่อเดียวกันจะแทนชุดเดิม) · ดาวน์โหลดฉบับล่าสุดจาก My Maps: เปิดแผนที่ → ⋮ → ส่งออกเป็น KML/KMZ</small>`
+    : '<p class="muted">ยังไม่มีข้อมูล — นำเข้าไฟล์แผนที่กล้อง (.kmz) ที่ 📥 นำเข้า เพื่อใช้ "หากล้อง ตร. ใกล้จุดเกิดเหตุ"</p>';
+  el.onclick = async e => {
+    const b = e.target.closest('[data-pdel]'); if (!b) return; const l = L[+b.dataset.pdel]; if (!l) return;
+    if (!confirm(`ลบแผนที่ "${l.layer}" (${l.points.length} จุด) ออกจากโปรแกรม? นำเข้าใหม่ได้ภายหลัง`)) return;
+    try { if (S.readOnly) throw Error('readonly'); await P.removeLayer(V, l.layer); toast('ลบแล้ว'); ptSettings(); } catch (err) { toast(err.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้' : 'ดำเนินการไม่สำเร็จ'); }
+  };
+}
 // ---------- ตั้งค่า ----------
 function renderSettings(v) {
   const imports = V.list('imports').sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
@@ -527,29 +618,40 @@ function renderSettings(v) {
      <div class="row"><button type="button" data-s="sync">🔄 ดึงข้อมูลล่าสุด</button><button type="button" class="ghost" data-s="msout">ออกจาก Microsoft ในเครื่องนี้</button></div>
      <small class="muted">เปิดได้จากทุกเครื่อง: คอมพิวเตอร์ (ไอคอน NEXUS TRACE) หรือโทรศัพท์มือถือ (ลิงก์เว็บ → "เพิ่มไปยังหน้าจอหลัก")</small></div>
    </div>
-   <div class="card"><h3>📥 นำเข้า</h3><p class="muted">เลือกได้หลายไฟล์พร้อมกัน: Excel/.txt รหัสกล้อง · "ข้อมูลพื้นที่กล้อง (นำเข้า TRACE).json" · ไฟล์ประวัติเทียบเวลา (.json) — แสดงตัวอย่างก่อนยืนยันทุกครั้ง และไม่ลบรายการเดิม</p>
-    <label class="shot">📄 เลือกไฟล์<input type="file" id="impFiles" accept=".xlsx,.txt,.json" multiple hidden></label><div id="impRes"></div>
+   <div class="card"><h3>📥 นำเข้า</h3><p class="muted">เลือกได้หลายไฟล์พร้อมกัน: Excel/.txt รหัสกล้อง · แผนที่จุดกล้อง (.kmz/.kml) · "ข้อมูลพื้นที่กล้อง (นำเข้า TRACE).json" · ไฟล์ประวัติเทียบเวลา (.json) — แสดงตัวอย่างก่อนยืนยันทุกครั้ง และไม่ลบรายการเดิม</p>
+    <label class="shot">📄 เลือกไฟล์<input type="file" id="impFiles" accept=".xlsx,.txt,.json,.kmz,.kml" multiple hidden></label><div id="impRes"></div>
     ${imports.length ? `<details style="margin-top:8px"><summary>ประวัติการนำเข้า</summary><table class="t">${imports.map(i => `<tr><td>${esc(fmtDate(i.at))}</td><td>${esc((i.files || []).join(', '))}</td><td>${i.new || i.changed ? `รหัสใหม่ ${i.new} · อัปเดต ${i.changed}` : ''}${i.stations ? ` พื้นที่ ${i.stations}` : ''}${i.history ? ` ประวัติ ${i.history}` : ''}</td></tr>`).join('')}</table></details>` : ''}</div>
+   <div class="card"><h3>📍 ข้อมูลจุดติดตั้งกล้อง ตร.</h3><div id="ptSet"><p class="muted">กำลังตรวจสอบ…</p></div></div>
    <div class="card"><h3>💾 สำรองข้อมูล</h3>
     <p>• คอมพิวเตอร์: เมื่อเปิด TRACE จากไอคอน ระบบจะสำรองไฟล์ลง <code>C:\\NEXUS-TRACE-สำรอง</code> วันละครั้ง (เก็บ 14 ชุด ไม่อัปโหลดขึ้น OneDrive)<br>• OneDrive เก็บประวัติไฟล์ย้อนหลังไว้อีกชั้นหนึ่ง<br>• ดาวน์โหลดไปเก็บใน USB ได้เอง</p>
     <div class="row"><button type="button" class="pri" data-s="bkDl">⬇ ดาวน์โหลดไฟล์สำรอง</button><label class="shot" style="padding:8px 14px;border-width:1px">♻ กู้คืนจากไฟล์สำรอง<input type="file" id="rsFile" accept=".json" hidden></label></div>
     <small class="muted">ไฟล์สำรองเข้ารหัสไว้ เปิดได้ด้วยรหัสผ่าน ณ วันที่สำรองเท่านั้น</small></div>
    <div class="card"><h3>🗑 ถังขยะ (${trash.length})</h3>${trash.length ? `<table class="t">${trash.map(x => `<tr data-id="${esc(x.id)}"><td><b>${esc(x.name)}</b><br><small class="muted">${esc(x.group || '')} · ลบเมื่อ ${esc(fmtDate(x.deletedAt))}</small></td><td style="white-space:nowrap"><button type="button" data-s="tRestore">กู้คืน</button> <button type="button" class="danger" data-s="tPurge">ลบถาวร</button></td></tr>`).join('')}</table>` : '<p class="muted">ไม่มีรายการ</p>'}</div>`;
-  devCard();
+  devCard(); ptSettings();
   $('#idle').onchange = e => { try { V.setSetting('idleMin', +e.target.value); changed(); toast('บันทึกแล้ว'); } catch { toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } };
   $('#impFiles').onchange = async ev => {
     const files = await readPicked(ev.target.files); ev.target.value = ''; const out = $('#impRes'); out.innerHTML = '<p class="muted">กำลังอ่านไฟล์…</p>';
     const a = await analyzeImport(files); a.names = files.map(f => f.name);
     const cp = a.camPlan || []; const cnt = s => cp.filter(p => p.status === s).length;
     const groups = {}; for (const p of cp) { const g = groups[p.inc.group] || (groups[p.inc.group] = { new: 0, changed: 0, same: 0 }); g[p.status]++; }
-    const todo = cnt('new') + cnt('changed') + (a.seed ? 1 : 0) + (a.history ? 1 : 0);
+    const pts = (a.points || []).filter(l => l.points.length);
+    const todo = cnt('new') + cnt('changed') + (a.seed ? 1 : 0) + (a.history ? 1 : 0) + pts.length;
     out.innerHTML = `${a.errors.map(x => `<div class="warn" style="margin-top:8px">${esc(x)}</div>`).join('')}
      ${a.cams ? `<div class="ok" style="margin-top:10px">รหัสกล้องจาก ${esc(a.cams.files.join(', '))}: พบ ${cp.length} สถานี — <b>ใหม่ ${cnt('new')}</b> · อัปเดต ${cnt('changed')} · เหมือนเดิม ${cnt('same')} · ลิงก์แผนที่ ${a.cams.maps.length}</div>
        <table class="t"><tr><th>กลุ่ม</th><th>ใหม่</th><th>อัปเดต</th><th>เหมือนเดิม</th></tr>${Object.entries(groups).map(([g, x]) => `<tr><td>${esc(g)}</td><td>${x.new}</td><td>${x.changed}</td><td>${x.same}</td></tr>`).join('')}</table>` : ''}
      ${a.seed ? `<div class="ok" style="margin-top:8px">ข้อมูลพื้นที่กล้อง ${(a.seed.stations || []).length} สถานี · แผนที่รวม ${(a.seed.links || []).length} ลิงก์</div>` : ''}
+     ${pts.length ? `<div class="ok" style="margin-top:8px">แผนที่จุดกล้อง ${pts.length} แผนที่ รวม ${pts.reduce((n, l) => n + l.points.length, 0).toLocaleString('th-TH')} จุด (แผนที่ชื่อเดียวกับที่มีอยู่จะแทนชุดเดิม)</div><table class="t"><tr><th>แผนที่</th><th>หน่วย</th><th>จุด</th></tr>${pts.map(l => `<tr><td>${esc(l.layer)}</td><td>${esc(l.unit)}</td><td>${l.points.length}</td></tr>`).join('')}</table>` : ''}
      ${a.history ? `<div class="ok" style="margin-top:8px">ประวัติเทียบเวลา ${(a.history.items || []).length} รายการ</div>` : ''}
      ${todo ? `<button type="button" class="gold" id="impGo" style="margin-top:8px">ยืนยันนำเข้า</button>` : '<p class="muted">ไม่มีรายการที่ต้องนำเข้า</p>'}`;
-    const go = $('#impGo'); if (go) go.onclick = () => { try { applyImport(a); toast('นำเข้าข้อมูลแล้ว'); renderSettings(v); } catch (e) { toast(e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้' : 'นำเข้าไม่สำเร็จ'); } };
+    const go = $('#impGo'); if (go) go.onclick = async () => {
+      go.disabled = true; go.textContent = 'กำลังนำเข้า…';
+      try {
+        if (S.readOnly) throw Error('readonly');
+        if (a.cams || a.seed || a.history) applyImport(a);
+        if (pts.length) await window.TRACE_POINTS.importLayers(V, pts);
+        toast('นำเข้าข้อมูลแล้ว'); renderSettings(v);
+      } catch (e) { go.disabled = false; go.textContent = 'ยืนยันนำเข้า'; toast(e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้' : 'นำเข้าไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'); }
+    };
   };
   $('#rsFile').onchange = async ev => {
     const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; const text = await f.text();
@@ -573,7 +675,7 @@ function renderSettings(v) {
         changed(); toast('เปลี่ยนรหัสผ่านแล้ว');
       });
       if (k === 'sync') { await pull(true); toast('ดึงข้อมูลล่าสุดแล้ว'); return renderSettings(v); }
-      if (k === 'msout') { if (confirm('ออกจากบัญชี Microsoft ในเครื่องนี้ และลบสำเนาในเครื่อง? (ข้อมูลใน OneDrive ยังอยู่)')) { await flush(); V.lock(); ST.signOut(); if (DEV()) await DEV().forget(); boot(); } return; }
+      if (k === 'msout') { if (confirm('ออกจากบัญชี Microsoft ในเครื่องนี้ และลบสำเนาในเครื่อง? (ข้อมูลใน OneDrive ยังอยู่)')) { await flush(); V.lock(); ST.signOut(); if (DEV()) await DEV().forget(); if (window.TRACE_POINTS) await window.TRACE_POINTS.forgetLocal(); boot(); } return; }
       if (k === 'bkDl') return downloadBackup();
       if (k === 'tRestore' || k === 'tPurge') {
         const id = b.closest('[data-id]').dataset.id;

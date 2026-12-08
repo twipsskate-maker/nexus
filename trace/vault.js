@@ -89,6 +89,17 @@ class Vault {
     this.header = { ...this.header, data: box, savedAt: now() };
     return JSON.stringify(this.header);
   }
+  // ไฟล์ข้อมูลเสริมขนาดใหญ่ (เช่น จุดกล้อง ตร.) แยกจากตู้หลัก ใช้กุญแจข้อมูลเดียวกัน — ตู้หลักไม่โตตาม
+  async sealExtra(obj, tag) {
+    const json = enc.encode(JSON.stringify(obj)); const useGz = typeof CompressionStream !== 'undefined';
+    const box = await sealRaw(this.dek, useGz ? await gz(json, true) : json, enc.encode('TRACE-extra-' + tag)); box.gz = useGz;
+    return JSON.stringify({ format: 'TRACE-EXTRA', tag, v: 1, vid: this.id, savedAt: now(), data: box });
+  }
+  async openExtra(text, tag) {
+    const h = JSON.parse(text); if (h.format !== 'TRACE-EXTRA' || h.tag !== tag) throw Error('not_extra');
+    const bytes = await openRaw(this.dek, h.data, enc.encode('TRACE-extra-' + tag)); const plain = h.data.gz ? await gz(bytes, false) : bytes;
+    return { data: JSON.parse(dec.decode(plain)), savedAt: h.savedAt };
+  }
   async verify(password) { await unwrap(password, this.header.pw); }
   async setPassword(next, current) {
     if (!this.viaRecovery) await unwrap(current, this.header.pw);

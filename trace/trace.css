@@ -114,3 +114,12 @@ details.tcard.fw>summary{background:linear-gradient(90deg,var(--navy),var(--navy
 .fw-dt input{font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:.02em;min-width:0}
 .fw-dt>span{width:62px}.cam-area{margin:16px 0 8px;font-size:16px;color:var(--navy);border-left:4px solid var(--gold);padding-left:8px}.cam-unit{border-left:4px solid var(--gold)}
 .devgo{width:100%;font-size:18px;padding:14px}.lock .or{text-align:center;color:var(--muted,#6b7a90);font-size:13px;margin:10px 0 2px}
+
+/* หากล้อง ตร. ใกล้จุด */
+.pt-card summary{cursor:pointer;font-size:16px}
+.pt-item.pt-bad{border-left:4px solid #d9822b}
+.pt-st-bad{color:#a4281e;font-weight:600}
+.pt-st-ok{color:#1f7a3d}
+.pt-card .chips button{padding:6px 10px}
+.pt-item .tag{white-space:nowrap;flex:none}
+.pt-item .item-h{gap:8px}
