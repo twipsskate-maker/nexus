@@ -52,12 +52,18 @@ function stationsFromSheet(sh) {
   for (const b of blocks) {
     let g = group; for (let k = b.row - 1; k >= Math.max(0, b.row - 3); k--) { const t = [R[k][b.col - 1], R[k][b.col], R[k][b.col + 1]].filter(Boolean).join(' '); if (t && !EMAIL.test(t)) { g = clean(t); break; } }
     const hdr = R[b.row]; const cols = []; for (let j = b.col + 1; j < b.col + 6 && j < hdr.length + 4; j++) { const h = clean(hdr[j]); if ((HDR.test(h) || /ลำดับ/.test(h)) && j > b.col) break; cols.push({ j, h }); }
+    let last = '', extraN = 0;
     for (let i = b.row + 1; i < R.length; i++) {
-      const st = clean(R[i][b.col]); if (!st) { const nextHdr = HDR.test(clean(R[i + 1]?.[b.col])); if (nextHdr || !clean(R[i + 1]?.[b.col])) break; continue; }
-      if (HDR.test(st)) break;
-      const vals = cols.map(c => clean(R[i][c.j])); const email = vals.find(v => EMAIL.test(v)) || '';
-      const others = vals.filter(v => v && v !== email);
-      out.push({ group: g, station: st, email, password: others[0] || '', extra: others.slice(1).join(' ') });
+      let st = clean(R[i][b.col]);
+      const vals = cols.map(c => clean(R[i][c.j])); const ev = vals.find(v => EMAIL.test(v)) || '';
+      const email = ev ? ev.match(EMAIL)[0] : '', left = ev ? clean(ev.replace(email, '')) : ''; // เซลล์อีเมลที่มีคำอื่นติดมา → เอาเฉพาะอีเมล คำที่เหลือไปหมายเหตุ
+      if (!st) {
+        // ช่องชื่อว่างแต่มีอีเมล = เซลล์ผสาน (สถานีเดียวมีหลายบัญชี เช่น สน.ทองหล่อ) → บัญชีเพิ่มของสถานีบรรทัดก่อน
+        if (email && last) { extraN++; st = `${last} (บัญชีที่ ${extraN + 1})`; }
+        else { const nx = clean(R[i + 1]?.[b.col]); if (HDR.test(nx) || !nx) break; continue; }
+      } else { if (HDR.test(st)) break; last = st; extraN = 0; }
+      const others = vals.filter(v => v && v !== ev);
+      out.push({ group: g, station: st, email, password: others[0] || '', extra: [...others.slice(1), left].filter(Boolean).join(' ') });
     }
   }
   return out;

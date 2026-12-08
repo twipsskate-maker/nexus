@@ -69,6 +69,14 @@ class Vault {
     const data = await this.decryptData(h, dek);
     this.header = h; this.dekRaw = raw; this.dek = dek; this.data = data; this.viaRecovery = password == null;
   }
+  // เปิดด้วยกุญแจที่เครื่องนี้จำไว้ (Face ID / จำเครื่อง) — ถ้ากุญแจไม่ตรงตู้ จะถอดข้อมูลไม่ได้ → 'wrong'
+  async unlockWithDek(text, raw) {
+    const h = Vault.parse(text); const dek = await importDek(raw);
+    let data; try { data = await this.decryptData(h, dek); } catch { throw Error('wrong'); }
+    this.header = h; this.dekRaw = raw; this.dek = dek; this.data = data; this.viaRecovery = false;
+  }
+  static vid(text) { try { return Vault.parse(text).rec.salt; } catch { return ''; } } // รหัสประจำตู้ (ไม่ลับ ไม่เปลี่ยนตอนเปลี่ยนรหัส)
+  get id() { return this.header && this.header.rec ? this.header.rec.salt : ''; }
   async decryptData(h, dek = this.dek) {
     const bytes = await openRaw(dek, h.data, AAD_D); const plain = h.data.gz ? await gz(bytes, false) : bytes;
     const d = JSON.parse(dec.decode(plain)); return merge(emptyData(), d);

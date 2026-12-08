@@ -1,8 +1,8 @@
 /* NEXUS TRACE — เปิดหน้าโปรแกรมได้แม้ไม่มีเน็ต (หน้างานสัญญาณอ่อน)
    ดึงจากเน็ตก่อนทุกครั้ง (ได้โค้ดใหม่เสมอ) ถ้าเน็ตไม่มา/ช้าเกิน 5 วิ ค่อยใช้สำเนาในเครื่อง
    เก็บเฉพาะไฟล์โปรแกรมของ trace/ — ข้อมูลกล้อง/รหัส ไม่ผ่านตรงนี้ (อยู่ในไฟล์เข้ารหัสบน OneDrive) */
-const CACHE = 'trace-shell-v2';
-const SHELL = ['./', 'index.html', 'config.js', 'vault.js', 'store.js', 'xlsx.js', 'field.js', 'time.js', 'speed.js', 'trace.js', 'trace.css', 'manifest.webmanifest', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/emblem.jpg'];
+const CACHE = 'trace-shell-v3';
+const SHELL = ['./', 'index.html', 'config.js', 'vault.js', 'store.js', 'device.js', 'xlsx.js', 'field.js', 'time.js', 'speed.js', 'trace.js', 'trace.css', 'manifest.webmanifest', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/emblem.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('trace-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

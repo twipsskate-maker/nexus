@@ -60,7 +60,7 @@ details.tcard>div{padding:0 16px 16px;display:grid;gap:10px}
 .stopwatch{font-size:38px;font-weight:700;letter-spacing:.06em;color:var(--navy)}
 .tl{display:grid;gap:4px}.tl div{display:grid;grid-template-columns:90px 1fr auto;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
 .mapbtns{display:flex;flex-wrap:wrap;gap:6px}.mapbtns button{font-size:13px}
-.areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .area{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px}
 .area .main{border:0;padding:0;text-align:left;background:transparent;display:grid;gap:2px}
 .kicker{font-size:12px;color:#7a5a00}
@@ -112,4 +112,5 @@ details.tcard.fw>summary{background:linear-gradient(90deg,var(--navy),var(--navy
 .fw-dt{display:grid;grid-template-columns:1.3fr 1fr auto;gap:6px 8px;align-items:center}
 .fw-dt>b{grid-column:1/-1;font-size:14px;color:var(--muted);font-weight:600;margin-top:6px}
 .fw-dt input{font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:.02em;min-width:0}
-.fw-dt>span{width:62px}
+.fw-dt>span{width:62px}.cam-area{margin:16px 0 8px;font-size:16px;color:var(--navy);border-left:4px solid var(--gold);padding-left:8px}.cam-unit{border-left:4px solid var(--gold)}
+.devgo{width:100%;font-size:18px;padding:14px}.lock .or{text-align:center;color:var(--muted,#6b7a90);font-size:13px;margin:10px 0 2px}
