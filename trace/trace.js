@@ -193,11 +193,9 @@ window.TRACE_APP = {
 // ---------- แท็บ ----------
 const TOOLS = [
   { tab: 'cams', ic: '🔐', name: 'รหัสกล้อง ตร.', desc: 'อีเมล/รหัสเข้าระบบกล้อง แยกตามพื้นที่ คัดลอกได้ เปิดแผนที่พื้นที่' },
-  { tab: 'logins', ic: '🗝️', name: 'รหัส/ล็อกอินระบบอื่น', desc: 'เก็บชื่อผู้ใช้ รหัส ลิงก์ระบบต่าง ๆ แบบเข้ารหัส' },
   { tab: 'maps', ic: '🗺️', name: 'แผนที่กล้อง ตร.', desc: 'ค้นพื้นที่ สน./สภ. ข้อมูลติดต่อ และเปิด My Maps รวมตามหน่วย' },
-  { tab: 'time', ic: '⏱️', name: 'เทียบเวลากล้อง', desc: 'ถ่ายภาพจอกล้อง เทียบเวลาจริง ได้ข้อความรายงาน + ภาพกำกับเวลา, แปลงเวลา, Timeline' },
-  { soon: true, ic: '📁', name: 'กล้องรายคดี', desc: 'เก็บจุดกล้องตามคดี พิกัด ภาพ "พบ" → รายงาน LINE + Excel (รอบถัดไป)' },
-  { soon: true, ic: '🧩', name: 'เครื่องมือสืบสวนใหม่', desc: 'ที่ว่างสำหรับเครื่องมือที่จะเพิ่มต่อ' }
+  { tab: 'time', ic: '⏱️', name: 'เทียบเวลากล้อง', desc: 'เทียบเวลาหน้างาน ถ่ายจอ DVR ได้รายงาน LINE + ภาพกำกับเวลา, แปลงเวลา, Timeline' },
+  { tab: 'speed', ic: '🚗', name: 'ระยะทาง-ความเร็ว', desc: 'ความเร็วเท่านี้ วิ่งได้กี่กิโล ใช้กี่นาที · กล้อง 2 จุด → ความเร็วเฉลี่ย' }
 ];
 function setTab(tab) { S.tab = tab; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); scrollTo(0, 0); }
 $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && V.unlocked) setTab(b.dataset.tab); };
@@ -209,13 +207,15 @@ function render() {
     if (S.tab === 'logins') return renderCreds(v, 'login');
     if (S.tab === 'maps') return renderMaps(v);
     if (S.tab === 'time') return window.TRACE_TIME ? window.TRACE_TIME.render(v) : (v.innerHTML = '');
+    if (S.tab === 'speed') return window.TRACE_SPEED ? window.TRACE_SPEED.render(v) : (v.innerHTML = '');
     if (S.tab === 'settings') return renderSettings(v);
   } catch (e) { v.innerHTML = '<div class="warn">แสดงหน้านี้ไม่ได้</div>'; console.error(e); }
 }
 function renderHome(v) {
   const creds = V.list('creds'); const cams = creds.filter(x => x.kind === 'camera').length, logs = creds.length - cams;
   v.innerHTML = `<h2>เครื่องมือสืบสวน</h2>
-   <div class="tools">${TOOLS.map(x => `<button type="button" class="tool${x.soon ? ' soon' : ''}" ${x.tab ? `data-go="${x.tab}"` : 'disabled'}><span class="ic">${x.ic}</span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small>${x.soon ? '<span class="tag">เร็ว ๆ นี้</span>' : ''}${x.tab === 'cams' ? `<span class="tag">${cams} สถานี</span>` : x.tab === 'logins' ? `<span class="tag">${logs} รายการ</span>` : ''}</button>`).join('')}</div>
+   <div class="tools">${TOOLS.map(x => `<button type="button" class="tool${x.soon ? ' soon' : ''}" ${x.tab ? `data-go="${x.tab}"` : 'disabled'}><span class="ic">${x.ic}</span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small>${x.soon ? '<span class="tag">เร็ว ๆ นี้</span>' : ''}${x.tab === 'cams' ? `<span class="tag">${cams} สถานี</span>` : ''}</button>`).join('')}</div>
+   ${logs ? `<p class="muted" style="margin-top:10px">มีรหัสอื่นเก่า ${logs} รายการ (ซ่อนเมนูแล้ว ข้อมูลยังอยู่) <button type="button" class="ghost" data-go="logins">เปิดดู</button></p>` : ''}
    ${!cams ? `<div class="card" style="margin-top:14px"><b>ยังไม่มีรหัสกล้อง</b><p class="muted">ไปที่ ⚙️ ตั้งค่า → นำเข้า แล้วเลือกไฟล์ Excel รหัสกล้องเดิม (+ ไฟล์ข้อมูลพื้นที่กล้อง)</p><button class="gold" data-go="settings">ไปนำเข้า</button></div>` : ''}
    <p class="muted" style="margin-top:16px">ข้อมูลชุดเดียวเข้ารหัสอยู่ใน OneDrive — เปิดจากคอมหรือมือถือก็เป็นข้อมูลเดียวกัน แก้ที่ไหนอีกเครื่องเห็นภายในไม่กี่วินาที · ล็อกเองเมื่อไม่ได้ใช้ ${esc(V.data.settings.idleMin || 10)} นาที</p>`;
   v.onclick = e => { const g = e.target.closest('[data-go]'); if (g) setTab(g.dataset.go); };

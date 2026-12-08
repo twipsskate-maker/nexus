@@ -35,7 +35,7 @@ function render(v) {
   v.innerHTML = `<h2>⏱️ เทียบเวลากล้อง</h2>
   <div class="card row" style="justify-content:space-between"><div><small class="muted">เวลาปัจจุบัน (เครื่องนี้)</small><br><b id="tNow" style="font-size:20px">${esc(fmtThai(now))}</b></div><button type="button" data-c="now">คัดลอกเวลา</button></div>
 
-  <details class="tcard" open data-photo><summary>📷 ถ่ายภาพเทียบเวลา</summary><div>
+  <details class="tcard" data-photo><summary>📷 ถ่ายภาพเทียบเวลา (แบบเดิม)</summary><div>
    <p class="muted" style="margin:0">ถ่ายภาพจอกล้อง (หรือเลือกภาพ) — ใช้เวลาตอนถ่ายเป็นเวลาจริง แล้วกรอกเวลาที่เห็นบนจอกล้อง ได้ข้อความใส่รายงานสืบสวน และภาพที่มีเวลากำกับ</p>
    <label class="shot">📷 ถ่าย / เลือกภาพจอกล้อง<input type="file" accept="image/*" capture="environment" id="pFile" hidden></label>
    <img id="pPrev" class="prev" alt="ภาพจอกล้อง" hidden><small class="muted" id="pInfo">ยังไม่มีภาพ</small>
@@ -45,8 +45,8 @@ function render(v) {
    <div class="row"><button type="button" class="pri" data-c="pCopy">คัดลอกข้อความรายงาน</button><button type="button" data-c="pImg">💾 บันทึกภาพกำกับเวลา</button><button type="button" data-c="pKeep">เก็บไว้ในรายการ</button></div>
    <label>แปลงเวลาเหตุการณ์ในกล้อง → เวลาจริง<input type="datetime-local" step="1" id="pEv" value="${nowV}"></label>
    <div class="res" id="pConv"></div><div class="row"><button type="button" data-c="pConvCopy">คัดลอกเวลาจริงของเหตุการณ์</button></div>
-   <details><summary>รายการเทียบเวลาที่เก็บไว้ (<span id="hCount">0</span>) — เห็นทุกเครื่อง</summary><div id="hList"></div></details>
   </div></details>
+  <details class="tcard"><summary>🗂️ รายการเทียบเวลาที่เก็บไว้ (<span id="hCount">0</span>) — เห็นทุกเครื่อง</summary><div id="hList"></div></details>
 
   <details class="tcard"><summary>📝 รายงานผลต่างเวลากล้อง (กรอกเอง)</summary><div>
    <label>รูปแบบการกรอก<select id="rMode"><option value="time">กรอกเฉพาะเวลา</option><option value="datetime">เลือกวันที่และเวลา</option></select></label>
