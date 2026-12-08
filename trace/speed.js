@@ -53,26 +53,26 @@ function coords(u) {
 const distText = km => km < 1 ? `${nf(km * 1000, 0)} เมตร` : `${nf(km, 2)} กม.`;
 
 const ST = { find: 'time', dist: '', unit: 'km', speed: '', h: '', m: '', s: '', q: '60', aT: '', bT: '', ab: '', aLoc: '', bLoc: '', lo: '30', hi: '60' };
-const PRESET = [['เดิน', 5], ['วิ่ง', 10], ['จยย.ในซอย', 30], ['ในเมือง', 50], ['ถนนใหญ่', 80], ['ทางหลวง', 100], ['เร็วมาก', 120]];
+const PRESET = [['เดิน', 5], ['วิ่ง', 10], ['รถจักรยานยนต์ในซอย', 30], ['ในเขตเมือง', 50], ['ถนนสายหลัก', 80], ['ทางหลวง', 100], ['ความเร็วสูง', 120]];
 
 function kmOf() { const n = num(ST.dist); return n == null ? null : ST.unit === 'm' ? n / 1000 : n; }
 function secOf() { const h = num(ST.h) || 0, m = num(ST.m) || 0, s = num(ST.s) || 0; const tot = h * 3600 + m * 60 + s; return tot > 0 ? tot : null; }
 
 function resSolve() {
   const km = kmOf(), kmh = num(ST.speed), sec = secOf(), r = solve(ST.find, km, kmh, sec);
-  if (!r) return { html: '<span class="muted">กรอก 2 ช่องที่เหลือให้ครบ</span>', text: '' };
+  if (!r) return { html: '<span class="muted">กรอกข้อมูลอีก 2 ช่องให้ครบ</span>', text: '' };
   if (r.sec != null) { const text = `ระยะทาง ${distText(km)} ด้วยความเร็ว ${nf(kmh, 1)} กม./ชม. ใช้เวลาประมาณ ${dur(r.sec)}`; return { html: `ใช้เวลา <b style="font-size:22px">${esc(dur(r.sec))}</b>\n<small class="muted">${esc(text)}</small>`, text }; }
   if (r.km != null) { const text = `ความเร็ว ${nf(kmh, 1)} กม./ชม. ในเวลา ${dur(sec)} ได้ระยะทางประมาณ ${distText(r.km)}`; return { html: `ได้ระยะทาง <b style="font-size:22px">${esc(distText(r.km))}</b>\n<small class="muted">${esc(text)}</small>`, text }; }
   const text = `ระยะทาง ${distText(km)} ใช้เวลา ${dur(sec)} ความเร็วเฉลี่ยประมาณ ${nf(r.kmh, 1)} กม./ชม.`;
   return { html: `ความเร็วเฉลี่ย <b style="font-size:22px">${esc(nf(r.kmh, 1))} กม./ชม.</b> <small class="muted">(${esc(nf(r.kmh / 3.6, 1))} ม./วินาที)</small>\n<small class="muted">${esc(text)}</small>`, text };
 }
 function quickTable() {
-  const v = num(ST.q); if (!(v > 0)) return '<span class="muted">ใส่ความเร็ว</span>';
+  const v = num(ST.q); if (!(v > 0)) return '<span class="muted">ระบุความเร็ว</span>';
   const ms = v / 3.6, per = [[1, '1 วินาที'], [5, '5 วินาที'], [10, '10 วินาที'], [30, '30 วินาที'], [60, '1 นาที'], [300, '5 นาที'], [600, '10 นาที'], [1800, '30 นาที'], [3600, '1 ชั่วโมง']];
   const need = [[0.1, '100 เมตร'], [0.5, '500 เมตร'], [1, '1 กม.'], [2, '2 กม.'], [5, '5 กม.'], [10, '10 กม.'], [20, '20 กม.'], [50, '50 กม.']];
   return `<p style="margin:0 0 6px"><b>${esc(nf(v, 1))} กม./ชม.</b> = <b>${esc(nf(ms, 2))} เมตร ทุก 1 วินาที</b></p>
-   <div class="grid2"><table class="t"><tr><th>ในเวลา</th><th>วิ่งได้</th></tr>${per.map(([s, l]) => `<tr><td>${l}</td><td><b>${esc(distText(v * s / 3600))}</b></td></tr>`).join('')}</table>
-   <table class="t"><tr><th>ระยะ</th><th>ใช้เวลา</th></tr>${need.map(([k, l]) => `<tr><td>${l}</td><td><b>${esc(dur(k / v * 3600))}</b></td></tr>`).join('')}</table></div>`;
+   <div class="grid2"><table class="t"><tr><th>ในเวลา</th><th>ระยะทางที่ได้</th></tr>${per.map(([s, l]) => `<tr><td>${l}</td><td><b>${esc(distText(v * s / 3600))}</b></td></tr>`).join('')}</table>
+   <table class="t"><tr><th>ระยะทาง</th><th>ใช้เวลา</th></tr>${need.map(([k, l]) => `<tr><td>${l}</td><td><b>${esc(dur(k / v * 3600))}</b></td></tr>`).join('')}</table></div>`;
 }
 // กล้อง 2 จุด
 function abCalc() {
@@ -91,14 +91,14 @@ function abText(o) {
 }
 function resAB() {
   const o = abCalc(), L = [];
-  if (o.straight != null) L.push(`ระยะเส้นตรงจากพิกัด <b>${esc(distText(o.straight))}</b> <small class="muted">(ถนนจริงยาวกว่า — กด "วัดระยะถนน" แล้วใส่ระยะจริง)</small>`);
+  if (o.straight != null) L.push(`ระยะเส้นตรงจากพิกัด <b>${esc(distText(o.straight))}</b> <small class="muted">(ระยะทางถนนจริงยาวกว่า — กด "วัดระยะถนน" แล้วใส่ระยะทางจริง)</small>`);
   if (o.sec != null) L.push(`ใช้เวลาระหว่าง 2 จุด <b>${esc(dur(o.sec))}</b>`);
   if (o.kmh != null) {
-    const warn = o.kmh > 150 ? ' <span class="tag" style="background:#fde2e0;color:#a4281e">เร็วผิดปกติ — ตรวจเวลากล้องที่เทียบแล้ว/ระยะทาง</span>' : o.kmh < 3 ? ' <span class="tag">ช้ามาก — อาจหยุดแวะระหว่างทาง</span>' : '';
+    const warn = o.kmh > 150 ? ' <span class="tag" style="background:#fde2e0;color:#a4281e">ความเร็วผิดปกติ — ตรวจสอบเวลากล้องที่เทียบแล้วและระยะทาง</span>' : o.kmh < 3 ? ' <span class="tag">ความเร็วต่ำมาก — อาจหยุดแวะระหว่างทาง</span>' : '';
     L.push(`ความเร็วเฉลี่ย <b style="font-size:22px">${esc(nf(o.kmh, 1))} กม./ชม.</b>${warn}`);
   }
-  if (o.win) L.push(`ถ้าวิ่ง ${esc(nf(o.win.s1, 0))}–${esc(nf(o.win.s2, 0))} กม./ชม. ควรถึงจุดที่ 2 ประมาณ <b style="font-size:20px">${esc(clockStr(o.win.from))} – ${esc(clockStr(o.win.to))} น.</b>\n<small class="muted">ใช้ไล่หาภาพกล้องจุดถัดไป (เวลาจริง — แปลงเป็นเวลากล้องที่ช่องเทียบเวลาอีกที)</small>`);
-  if (!L.length) L.push('<span class="muted">ใส่เวลาผ่านจุดที่ 1 และระยะทาง (พิมพ์เอง หรือวางพิกัด 2 จุด) · มีเวลาจุดที่ 2 = ได้ความเร็ว · ไม่มี = ได้ช่วงเวลาที่ควรไปถึง</span>');
+  if (o.win) L.push(`หากใช้ความเร็ว ${esc(nf(o.win.s1, 0))}–${esc(nf(o.win.s2, 0))} กม./ชม. ควรถึงจุดที่ 2 ประมาณ <b style="font-size:20px">${esc(clockStr(o.win.from))} – ${esc(clockStr(o.win.to))} น.</b>\n<small class="muted">ใช้ไล่ตรวจสอบภาพกล้องจุดถัดไป (เป็นเวลาจริง — แปลงเป็นเวลากล้องได้ที่หน้าเทียบเวลา)</small>`);
+  if (!L.length) L.push('<span class="muted">ระบุเวลาผ่านจุดที่ 1 และระยะทาง (พิมพ์เอง หรือวางพิกัด 2 จุด) · มีเวลาจุดที่ 2 = คำนวณความเร็ว · ไม่มี = คำนวณช่วงเวลาที่ควรไปถึง</span>');
   return { html: L.join('\n'), text: abText(o), o };
 }
 
@@ -107,39 +107,39 @@ function html() {
   const ro = (id, ph, k, mode = 'decimal') => `<input id="${id}" value="${v(k)}" placeholder="${esc(ph)}" inputmode="${mode}" autocomplete="off">`;
   const dis = k => ST.find === k ? ' disabled' : '';
   return `<h2>🚗 ระยะทาง-ความเร็ว</h2>
-  <details class="tcard" open><summary>🧮 คำนวณ ระยะทาง / ความเร็ว / เวลา</summary><div>
+  <details class="tcard" open><summary>🧮 คำนวณระยะทาง / ความเร็ว / เวลา</summary><div>
    <div class="row" role="radiogroup">หาค่า: ${[['time', '⏱️ เวลา'], ['dist', '📏 ระยะทาง'], ['speed', '🚗 ความเร็ว']].map(([k, l]) => `<button type="button" data-find="${k}" class="${ST.find === k ? 'pri' : ''}" aria-pressed="${ST.find === k}">${l}</button>`).join('')}</div>
    <div class="grid2">
     <label>ระยะทาง<div class="row" style="flex-wrap:nowrap">${ro('spDist', 'เช่น 3.5', 'dist').replace('<input', `<input${dis('dist')}`)}<select id="spUnit" style="width:auto"${dis('dist')}><option value="km"${ST.unit === 'km' ? ' selected' : ''}>กม.</option><option value="m"${ST.unit === 'm' ? ' selected' : ''}>เมตร</option></select></div></label>
     <label>ความเร็ว (กม./ชม.)${ro('spSpeed', 'เช่น 60', 'speed').replace('<input', `<input${dis('speed')}`)}</label>
-    <label>เวลา<div class="row" style="flex-wrap:nowrap;gap:4px">${[['spH', 'h', 'ชม.'], ['spM', 'm', 'นาที'], ['spS', 's', 'วิ']].map(([id, k, l]) => `${ro(id, '0', k, 'numeric').replace('<input', `<input${dis('time')} style="width:60px" aria-label="${l}"`)}<small>${l}</small>`).join('')}</div></label>
+    <label>เวลา<div class="row" style="flex-wrap:nowrap;gap:4px">${[['spH', 'h', 'ชม.'], ['spM', 'm', 'นาที'], ['spS', 's', 'วินาที']].map(([id, k, l]) => `${ro(id, '0', k, 'numeric').replace('<input', `<input${dis('time')} style="width:60px" aria-label="${l}"`)}<small>${l}</small>`).join('')}</div></label>
    </div>
    <div class="row">${PRESET.map(([l, s]) => `<button type="button" class="ghost" data-sp="${s}" title="${s} กม./ชม.">${l} ${s}</button>`).join('')}</div>
    <div class="res" id="spRes" role="status"></div>
-   <div class="row"><button type="button" data-c="copy1">คัดลอกข้อความ</button><button type="button" class="ghost" data-c="clear1">ล้าง</button></div>
+   <div class="row"><button type="button" data-c="copy1">คัดลอกข้อความ</button><button type="button" class="ghost" data-c="clear1">ล้างข้อมูล</button></div>
   </div></details>
 
   <details class="tcard" open><summary>📹 กล้อง 2 จุด → ความเร็วเฉลี่ย / เวลาที่ควรไปถึง</summary><div>
-   <p class="muted" style="margin:0">ใช้เวลาจริง (เทียบเวลากล้องแล้ว) · ข้ามเที่ยงคืนได้ · พิมพ์แต่ตัวเลข เช่น 195035</p>
+   <p class="muted" style="margin:0">ใช้เวลาจริง (ที่เทียบเวลากล้องแล้ว) · คำนวณข้ามเวลาเที่ยงคืนได้ · พิมพ์เฉพาะตัวเลข เช่น 195035</p>
    <div class="grid2">
     <label>เวลาผ่านจุดที่ 1${ro('spAT', 'ชช:นน:วว', 'aT', 'numeric')}</label>
-    <label>เวลาผ่านจุดที่ 2 (เว้นได้)${ro('spBT', 'ชช:นน:วว', 'bT', 'numeric')}</label>
+    <label>เวลาผ่านจุดที่ 2 (ไม่บังคับ)${ro('spBT', 'ชช:นน:วว', 'bT', 'numeric')}</label>
     <label>ระยะทางถนน (กม.)${ro('spAB', 'จาก Google Maps เช่น 4.2', 'ab')}</label>
    </div>
-   <details><summary class="muted">หรือวางพิกัด / ลิงก์ Google Maps 2 จุด (ได้ระยะเส้นตรง)</summary><div class="grid2" style="margin-top:6px">
+   <details><summary class="muted">หรือวางพิกัด / ลิงก์ Google Maps 2 จุด (คำนวณระยะเส้นตรง)</summary><div class="grid2" style="margin-top:6px">
     <label>จุดที่ 1${ro('spALoc', '13.6xxxxx, 100.6xxxxx', 'aLoc', 'url')}</label><label>จุดที่ 2${ro('spBLoc', '13.6xxxxx, 100.6xxxxx', 'bLoc', 'url')}</label></div>
     <div class="row" style="margin-top:6px"><button type="button" data-c="route">🗺️ วัดระยะถนนใน Google Maps</button></div></details>
-   <label class="row" style="gap:6px">ไม่มีเวลาจุดที่ 2: คิดที่ความเร็ว${ro('spLo', '30', 'lo').replace('<input', '<input style="width:70px"')}ถึง${ro('spHi', '60', 'hi').replace('<input', '<input style="width:70px"')}กม./ชม.</label>
+   <label class="row" style="gap:6px">กรณีไม่มีเวลาจุดที่ 2: คำนวณที่ความเร็ว${ro('spLo', '30', 'lo').replace('<input', '<input style="width:70px"')}ถึง${ro('spHi', '60', 'hi').replace('<input', '<input style="width:70px"')}กม./ชม.</label>
    <div class="res" id="spABRes" role="status"></div>
-   <div class="row"><button type="button" data-c="copy2">คัดลอกข้อความรายงาน</button><button type="button" class="ghost" data-c="clear2">ล้าง</button></div>
+   <div class="row"><button type="button" data-c="copy2">คัดลอกข้อความรายงาน</button><button type="button" class="ghost" data-c="clear2">ล้างข้อมูล</button></div>
   </div></details>
 
-  <details class="tcard" open><summary>🚦 ความเร็วนี้ วิ่งได้เท่าไร</summary><div>
+  <details class="tcard" open><summary>🚦 ตารางระยะทางตามความเร็ว</summary><div>
    <label class="row" style="gap:6px">ความเร็ว${ro('spQ', '60', 'q').replace('<input', '<input style="width:90px"')}กม./ชม.</label>
    <div class="row">${PRESET.map(([l, s]) => `<button type="button" class="ghost" data-q="${s}">${l} ${s}</button>`).join('')}</div>
    <div id="spTable"></div>
   </div></details>
-  <p class="muted">คำนวณในเครื่องนี้ ไม่บันทึกข้อมูล · ผลเป็นค่าประมาณ (ความเร็วเฉลี่ย ไม่ใช่ความเร็วขณะใดขณะหนึ่ง)</p>`;
+  <p class="muted">คำนวณภายในเครื่องนี้ ไม่บันทึกข้อมูล · ผลลัพธ์เป็นค่าประมาณ (ความเร็วเฉลี่ย ไม่ใช่ความเร็ว ณ ขณะใดขณะหนึ่ง)</p>`;
 }
 const IDS = { spDist: 'dist', spSpeed: 'speed', spH: 'h', spM: 'm', spS: 's', spQ: 'q', spAT: 'aT', spBT: 'bT', spAB: 'ab', spALoc: 'aLoc', spBLoc: 'bLoc', spLo: 'lo', spHi: 'hi' };
 function update() {
@@ -148,8 +148,8 @@ function update() {
   const tb = $('#spTable'); if (tb) tb.innerHTML = quickTable();
 }
 async function copy(text) {
-  if (!text) return A().toast('ยังไม่มีผลให้คัดลอก');
-  try { await navigator.clipboard.writeText(text); A().toast('คัดลอกแล้ว'); } catch { A().toast('คัดลอกไม่ได้ — กดค้างที่ข้อความเพื่อคัดลอก'); }
+  if (!text) return A().toast('ยังไม่มีผลลัพธ์ให้คัดลอก');
+  try { await navigator.clipboard.writeText(text); A().toast('คัดลอกแล้ว'); } catch { A().toast('คัดลอกไม่สำเร็จ — กดค้างที่ข้อความเพื่อคัดลอก'); }
 }
 function render(v) {
   v.innerHTML = html(); update();
@@ -173,8 +173,8 @@ function render(v) {
     if (c === 'copy2') return copy(resAB().text);
     if (c === 'clear1') { Object.assign(ST, { dist: '', speed: '', h: '', m: '', s: '' }); return render(v); }
     if (c === 'clear2') { Object.assign(ST, { aT: '', bT: '', ab: '', aLoc: '', bLoc: '' }); return render(v); }
-    if (c === 'route') { const pa = coords(ST.aLoc), pb = coords(ST.bLoc); if (!pa || !pb) return A().toast('วางพิกัดให้ครบ 2 จุดก่อน');
-      window.open(`https://www.google.com/maps/dir/?api=1&origin=${pa.lat},${pa.lng}&destination=${pb.lat},${pb.lng}&travelmode=driving`, '_blank', 'noopener,noreferrer'); return A().toast('ดูระยะทาง (กม.) ใน Google Maps แล้วใส่ช่อง "ระยะทางถนน"'); }
+    if (c === 'route') { const pa = coords(ST.aLoc), pb = coords(ST.bLoc); if (!pa || !pb) return A().toast('โปรดวางพิกัดให้ครบ 2 จุดก่อน');
+      window.open(`https://www.google.com/maps/dir/?api=1&origin=${pa.lat},${pa.lng}&destination=${pb.lat},${pb.lng}&travelmode=driving`, '_blank', 'noopener,noreferrer'); return A().toast('ดูระยะทาง (กม.) ใน Google Maps แล้วกรอกในช่อง "ระยะทางถนน"'); }
   };
 }
 window.TRACE_SPEED = { render, _t: { dur, clock, clockStr, maskT, solve, hav, coords, distText, abCalc, abText, ST } };

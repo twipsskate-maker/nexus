@@ -36,17 +36,17 @@ function render(v) {
   <div class="card row" style="justify-content:space-between"><div><small class="muted">เวลาปัจจุบัน (เครื่องนี้)</small><br><b id="tNow" style="font-size:20px">${esc(fmtThai(now))}</b></div><button type="button" data-c="now">คัดลอกเวลา</button></div>
 
   <details class="tcard" data-photo><summary>📷 ถ่ายภาพเทียบเวลา (แบบเดิม)</summary><div>
-   <p class="muted" style="margin:0">ถ่ายภาพจอกล้อง (หรือเลือกภาพ) — ใช้เวลาตอนถ่ายเป็นเวลาจริง แล้วกรอกเวลาที่เห็นบนจอกล้อง ได้ข้อความใส่รายงานสืบสวน และภาพที่มีเวลากำกับ</p>
-   <label class="shot">📷 ถ่าย / เลือกภาพจอกล้อง<input type="file" accept="image/*" capture="environment" id="pFile" hidden></label>
-   <img id="pPrev" class="prev" alt="ภาพจอกล้อง" hidden><small class="muted" id="pInfo">ยังไม่มีภาพ</small>
+   <p class="muted" style="margin:0">ถ่ายภาพหน้าจอกล้อง (หรือเลือกภาพ) — ใช้เวลาขณะถ่ายเป็นเวลาจริง แล้วกรอกเวลาที่ปรากฏบนหน้าจอกล้อง จะได้ข้อความสำหรับรายงานสืบสวน และภาพที่มีเวลากำกับ</p>
+   <label class="shot">📷 ถ่าย / เลือกภาพหน้าจอกล้อง<input type="file" accept="image/*" capture="environment" id="pFile" hidden></label>
+   <img id="pPrev" class="prev" alt="ภาพหน้าจอกล้อง" hidden><small class="muted" id="pInfo">ยังไม่มีภาพ</small>
    <label>ชื่อกล้อง / จุดติดตั้ง<input id="pLabel" placeholder="เช่น กล้องหน้าร้าน 7-Eleven สาขา..."></label>
-   <div class="grid2"><label>เวลาจริง (ตอนถ่ายภาพ)<input type="datetime-local" step="1" id="pReal" value="${nowV}"></label><label>เวลาที่เห็นบนจอกล้อง<input type="datetime-local" step="1" id="pCam" value="${nowV}"></label></div>
+   <div class="grid2"><label>เวลาจริง (ขณะถ่ายภาพ)<input type="datetime-local" step="1" id="pReal" value="${nowV}"></label><label>เวลาที่ปรากฏบนหน้าจอกล้อง<input type="datetime-local" step="1" id="pCam" value="${nowV}"></label></div>
    <div class="res" id="pRes" role="status"></div>
-   <div class="row"><button type="button" class="pri" data-c="pCopy">คัดลอกข้อความรายงาน</button><button type="button" data-c="pImg">💾 บันทึกภาพกำกับเวลา</button><button type="button" data-c="pKeep">เก็บไว้ในรายการ</button></div>
+   <div class="row"><button type="button" class="pri" data-c="pCopy">คัดลอกข้อความรายงาน</button><button type="button" data-c="pImg">💾 บันทึกภาพกำกับเวลา</button><button type="button" data-c="pKeep">บันทึกเข้ารายการ</button></div>
    <label>แปลงเวลาเหตุการณ์ในกล้อง → เวลาจริง<input type="datetime-local" step="1" id="pEv" value="${nowV}"></label>
    <div class="res" id="pConv"></div><div class="row"><button type="button" data-c="pConvCopy">คัดลอกเวลาจริงของเหตุการณ์</button></div>
   </div></details>
-  <details class="tcard"><summary>🗂️ รายการเทียบเวลาที่เก็บไว้ (<span id="hCount">0</span>) — เห็นทุกเครื่อง</summary><div id="hList"></div></details>
+  <details class="tcard"><summary>🗂️ รายการเทียบเวลาที่บันทึกไว้ (<span id="hCount">0</span>) — เปิดดูได้ทุกเครื่อง</summary><div id="hList"></div></details>
 
   <details class="tcard"><summary>📝 รายงานผลต่างเวลากล้อง (กรอกเอง)</summary><div>
    <label>รูปแบบการกรอก<select id="rMode"><option value="time">กรอกเฉพาะเวลา</option><option value="datetime">เลือกวันที่และเวลา</option></select></label>
@@ -54,20 +54,20 @@ function render(v) {
    <div class="grid2" data-rm="datetime" hidden><label>เวลาจริง (มาตรฐาน)<input type="datetime-local" step="1" id="rRealDT" value="${nowV}"></label><label>เวลากล้อง<input type="datetime-local" step="1" id="rCamDT" value="${nowV}"></label></div>
    <label>บันทึกเพิ่มเติม (ไม่บังคับ)<input id="rNote" placeholder="เช่น อ่านเวลาจากมุมขวาบนของภาพ / จุดกล้อง / เลขกล้อง"></label>
    <div class="res" id="rRes"></div>
-   <div class="row"><button type="button" data-now="rReal">ใส่เวลาจริงตอนนี้</button><button type="button" data-now="rCam">ใส่เวลากล้องตอนนี้</button><button type="button" class="pri" data-c="rCopy">คัดลอกรายงาน</button></div>
+   <div class="row"><button type="button" data-now="rReal">ใส่เวลาจริงปัจจุบัน</button><button type="button" data-now="rCam">ใส่เวลากล้องเป็นเวลาปัจจุบัน</button><button type="button" class="pri" data-c="rCopy">คัดลอกรายงาน</button></div>
   </div></details>
 
   <details class="tcard"><summary>🔁 แปลงเวลาบนกล้อง → เวลาจริง</summary><div>
    <p class="muted" style="margin:0">ใส่เวลาจริงที่ทราบ และเวลาที่แสดงบนกล้อง ณ เหตุการณ์เดียวกัน แล้วแปลงเวลาบนกล้องอื่นเป็นเวลาจริง</p>
    <div class="grid2"><label>เวลาจริง/เวลาอ้างอิง<input type="datetime-local" step="1" id="cReal" value="${nowV}"></label><label>เวลาที่แสดงบนกล้อง<input type="datetime-local" step="1" id="cShown" value="${nowV}"></label><label>เวลาบนกล้องที่ต้องการแปลง<input type="datetime-local" step="1" id="cTarget" value="${nowV}"></label></div>
-   <div class="res" id="cRes"></div><div class="row"><button type="button" data-now="cReal">ใส่เวลาจริงตอนนี้</button><button type="button" data-now="cShown">ใส่เวลากล้องตอนนี้</button><button type="button" data-c="cCopy">คัดลอกผลเทียบเวลา</button></div>
+   <div class="res" id="cRes"></div><div class="row"><button type="button" data-now="cReal">ใส่เวลาจริงปัจจุบัน</button><button type="button" data-now="cShown">ใส่เวลากล้องเป็นเวลาปัจจุบัน</button><button type="button" data-c="cCopy">คัดลอกผลเทียบเวลา</button></div>
   </div></details>
 
   <details class="tcard"><summary>➕ บวกลบเวลา</summary><div>
    <div class="grid2"><label>เวลาเริ่มต้น<input type="datetime-local" step="1" id="aBase" value="${nowV}"></label><label>จำนวน<input type="number" min="0" step="1" id="aAmt" value="10"></label>
     <label>หน่วย<select id="aUnit"><option value="1000">วินาที</option><option value="60000" selected>นาที</option><option value="3600000">ชั่วโมง</option><option value="86400000">วัน</option></select></label>
     <label>วิธีคำนวณ<select id="aMode"><option value="1">บวกเวลา</option><option value="-1">ลบเวลา</option></select></label></div>
-   <div class="res" id="aRes"></div><div class="row"><button type="button" data-now="aBase">ใส่เวลาตอนนี้</button><button type="button" data-c="aCopy">คัดลอกผลบวกลบ</button></div>
+   <div class="res" id="aRes"></div><div class="row"><button type="button" data-now="aBase">ใส่เวลาปัจจุบัน</button><button type="button" data-c="aCopy">คัดลอกผลบวกลบ</button></div>
   </div></details>
 
   <details class="tcard"><summary>⏲️ จับเวลา</summary><div>
@@ -77,10 +77,10 @@ function render(v) {
 
   <details class="tcard"><summary>🔤 แปลงรูปแบบเวลา</summary><div>
    <label>เวลาที่ต้องการแปลง<input type="datetime-local" step="1" id="fIn" value="${nowV}"></label><div class="res" id="fRes"></div>
-   <div class="row"><button type="button" data-now="fIn">ใส่เวลาตอนนี้</button><button type="button" data-c="fCopy">คัดลอกผลแปลงเวลา</button></div>
+   <div class="row"><button type="button" data-now="fIn">ใส่เวลาปัจจุบัน</button><button type="button" data-c="fCopy">คัดลอกผลแปลงเวลา</button></div>
   </div></details>
 
-  <details class="tcard"><summary>🧭 Timeline ไล่กล้อง</summary><div>
+  <details class="tcard"><summary>🧭 ลำดับเวลาไล่กล้อง (Timeline)</summary><div>
    <p class="muted" style="margin:0">พิมพ์เวลาต่อบรรทัด เช่น <code>08:10:30 จุดที่ 1</code> ระบบเรียงเวลาและคำนวณช่วงห่างให้</p>
    <label>วันที่อ้างอิง<input type="date" id="lDate" value="${today}"></label>
    <label>รายการเวลาและหมายเหตุ<textarea id="lIn" rows="5">08:10 จุดกล้องที่ 1&#10;08:25 จุดกล้องที่ 2&#10;08:42 จุดกล้องที่ 3</textarea></label>
@@ -109,7 +109,7 @@ const reportCopy = r => ['เทียบเวลากล้อง', `เว�
 function update() {
   // ภาพ
   const real = val('pReal'), cam = val('pCam'), ev = val('pEv'), label = t($('#pLabel')?.value);
-  if (!real || !cam) { $('#pRes').textContent = 'กรอกเวลาจริงและเวลาบนจอกล้อง'; $('#pConv').textContent = ''; }
+  if (!real || !cam) { $('#pRes').textContent = 'กรอกเวลาจริงและเวลาที่ปรากฏบนหน้าจอกล้อง'; $('#pConv').textContent = ''; }
   else { const diff = real - cam; $('#pRes').innerHTML = `<b>${Math.abs(diff) < 1000 ? '✅ ตรงกับเวลาจริง' : diff > 0 ? `⏪ กล้องช้ากว่าเวลาจริง ${esc(dur(diff))}` : `⏩ กล้องเร็วกว่าเวลาจริง ${esc(dur(diff))}`}</b>\n${esc(compareText(label, real, cam))}`; $('#pConv').textContent = ev ? convertText(real, cam, ev) : ''; }
   // รายงาน
   const mode = $('#rMode').value; document.querySelectorAll('[data-rm]').forEach(el => { el.hidden = el.dataset.rm !== mode; });
@@ -130,7 +130,8 @@ function update() {
 }
 function hist() {
   const h = A().timecmp(); $('#hCount').textContent = h.length;
-  $('#hList').innerHTML = h.length ? h.map(x => `<div class="hrow" data-hid="${esc(x.id)}"><span>${esc(x.text)}<br><small class="muted">${esc(x.from === 'mobile' ? '📱' : x.from === 'nexus' ? 'จาก NEXUS' : '💻')} ${esc(new Date(x.at || x.createdAt).toLocaleString('th-TH'))}</small></span>${x.kind === 'field' && window.TRACE_FIELD ? '<button type="button" data-h="open">เปิด</button>' : ''}<button type="button" data-h="copy">คัดลอก</button><button type="button" class="ghost" data-h="del">ลบ</button></div>`).join('') : '<p class="muted">ยังไม่มีรายการ</p>';
+  $('#hList').innerHTML = h.length ? h.map(x => `<div class="hrow" data-hid="${esc(x.id)}"><span>${esc(x.text)}<br><small class="muted">${esc(x.from === 'mobile' ? '📱' : x.from === 'nexus' ? 'นำเข้าจากระบบเดิม' : '💻')} ${esc(new Date(x.at || x.createdAt).toLocaleString('th-TH'))}</small></span>${x.kind === 'field' && window.TRACE_FIELD ? '<button type="button" data-h="open">เปิด</button>' : ''}<button type="button" data-h="copy">คัดลอก</button><button type="button" class="ghost" data-h="del">ลบ</button></div>`).join('') : '<p class="muted">ยังไม่มีรายการ</p>';
+  $('#hList').querySelectorAll('[data-h="open"]').forEach(b => { b.textContent = 'เปิดแก้ไข'; });
 }
 async function pickPhoto(input) {
   const file = input.files && input.files[0]; if (!file) return;
@@ -138,7 +139,7 @@ async function pickPhoto(input) {
   const prev = $('#pPrev'); prev.src = st.url; prev.hidden = false;
   const when = new Date(Math.abs(Date.now() - file.lastModified) < 5 * 60 * 1000 ? Date.now() : file.lastModified || Date.now());
   for (const id of ['pReal', 'pCam', 'pEv']) $('#' + id).value = local(when);
-  $('#pInfo').textContent = `เวลาจริงจากเวลาถ่ายภาพ: ${thDate(when)} ${hms(when)} น. — แก้ได้ถ้าไม่ตรง แล้วกรอกเวลาที่เห็นบนจอกล้อง`;
+  $('#pInfo').textContent = `เวลาจริงนำมาจากเวลาถ่ายภาพ: ${thDate(when)} ${hms(when)} น. — แก้ไขได้หากไม่ถูกต้อง แล้วกรอกเวลาที่ปรากฏบนหน้าจอกล้อง`;
   $('#pCam').focus(); update();
 }
 async function stamped() {
@@ -146,7 +147,7 @@ async function stamped() {
   const img = st.img; const W = img ? Math.min(1600, img.naturalWidth) : 1200, H = img ? Math.round(img.naturalHeight * W / img.naturalWidth) : 0; const bar = Math.round(W * 0.2);
   const c = document.createElement('canvas'); c.width = W; c.height = H + bar; const x = c.getContext('2d'); x.fillStyle = '#0b1d3a'; x.fillRect(0, 0, W, c.height); if (img) x.drawImage(img, 0, 0, W, H);
   const k = W / 1200, F = '"Sarabun","Leelawadee UI","Tahoma",sans-serif'; x.fillStyle = '#d4a537'; x.fillRect(0, H, W, 6 * k);
-  const diff = real - cam; const lines = [[`${label || 'เทียบเวลากล้องวงจรปิด'}`, '#f3d27a', `700 ${30 * k}px ${F}`], [`เวลาจริง ${thDate(real)} ${hms(real)} น.   |   เวลาบนจอกล้อง ${hms(cam)} น.`, '#ffffff', `600 ${32 * k}px ${F}`], [Math.abs(diff) < 1000 ? 'เวลากล้องตรงกับเวลาจริง' : `กล้อง${diff > 0 ? 'ช้ากว่า' : 'เร็วกว่า'}เวลาจริง ${dur(diff)}`, '#fde68a', `700 ${36 * k}px ${F}`]];
+  const diff = real - cam; const lines = [[`${label || 'เทียบเวลากล้องวงจรปิด'}`, '#f3d27a', `700 ${30 * k}px ${F}`], [`เวลาจริง ${thDate(real)} ${hms(real)} น.   |   เวลาบนหน้าจอกล้อง ${hms(cam)} น.`, '#ffffff', `600 ${32 * k}px ${F}`], [Math.abs(diff) < 1000 ? 'เวลากล้องตรงกับเวลาจริง' : `กล้อง${diff > 0 ? 'ช้ากว่า' : 'เร็วกว่า'}เวลาจริง ${dur(diff)}`, '#fde68a', `700 ${36 * k}px ${F}`]];
   let y = H + 52 * k; for (const [s, col, f] of lines) { x.fillStyle = col; x.font = f; x.fillText(s, 30 * k, y, W - 60 * k); y += bar / 3.4; }
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
 }
@@ -165,15 +166,15 @@ async function onClick(e) {
   const h = e.target.closest('[data-h]'); if (h) { const id = h.closest('[data-hid]').dataset.hid; const x = app.timecmp().find(i => i.id === id); if (!x) return;
     if (h.dataset.h === 'copy') return app.copyText(x.text, 'ข้อความ');
     if (h.dataset.h === 'open') return window.TRACE_FIELD.load(x);
-    try { app.delTimecmp(id); hist(); } catch { app.toast('ออฟไลน์อยู่ แก้ไขไม่ได้'); } return; }
+    try { app.delTimecmp(id); hist(); } catch { app.toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } return; }
   const c = e.target.closest('[data-c]'); if (!c) return; const k = c.dataset.c;
   if (k === 'now') return app.copyText(`เวลาปัจจุบัน: ${fmtThai(new Date())}`, 'เวลา');
   const real = val('pReal'), cam = val('pCam'), ev = val('pEv'), label = t($('#pLabel').value);
-  if (k.startsWith('p') && (!real || !cam)) return app.toast('กรอกเวลาจริงและเวลาบนจอกล้องก่อน');
+  if (k.startsWith('p') && (!real || !cam)) return app.toast('กรอกเวลาจริงและเวลาบนหน้าจอกล้องก่อน');
   if (k === 'pCopy') return app.copyText(compareText(label, real, cam), 'ข้อความรายงาน');
   if (k === 'pConvCopy' && ev) return app.copyText(convertText(real, cam, ev), 'เวลาจริง');
-  if (k === 'pKeep') { try { app.addTimecmp({ label, real: local(real), cam: local(cam), text: compareText(label, real, cam) }); hist(); app.toast('เก็บไว้ในรายการแล้ว (เห็นทุกเครื่อง)'); } catch { app.toast('ออฟไลน์อยู่ เก็บไม่ได้'); } return; }
-  if (k === 'pImg') { const blob = await stamped(); if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `เทียบเวลากล้อง ${label || ''} ${real.getFullYear() + 543}-${pad(real.getMonth() + 1)}-${pad(real.getDate())} ${pad(real.getHours())}${pad(real.getMinutes())}.jpg`.replace(/\s+/g, ' ').replace(/[\\/:*?"<>|]/g, ' '); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return app.toast('บันทึกภาพแล้ว (โฟลเดอร์ดาวน์โหลด)'); }
+  if (k === 'pKeep') { try { app.addTimecmp({ label, real: local(real), cam: local(cam), text: compareText(label, real, cam) }); hist(); app.toast('บันทึกเข้ารายการแล้ว (เปิดดูได้ทุกเครื่อง)'); } catch { app.toast('ไม่มีอินเทอร์เน็ต ไม่สามารถบันทึกได้'); } return; }
+  if (k === 'pImg') { const blob = await stamped(); if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `เทียบเวลากล้อง ${label || ''} ${real.getFullYear() + 543}-${pad(real.getMonth() + 1)}-${pad(real.getDate())} ${pad(real.getHours())}${pad(real.getMinutes())}.jpg`.replace(/\s+/g, ' ').replace(/[\\/:*?"<>|]/g, ' '); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return app.toast('บันทึกภาพแล้ว (โฟลเดอร์ Downloads)'); }
   if (k === 'rCopy') { const r = report(); return r.ok ? app.copyText(reportCopy(r), 'รายงาน') : app.toast(r.message); }
   const map = { cCopy: 'cRes', aCopy: 'aRes', fCopy: 'fRes', lCopy: 'lRes' };
   if (map[k]) return app.copyText($('#' + map[k]).innerText.trim(), '');

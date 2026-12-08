@@ -23,7 +23,7 @@ function clearClipboardLater(value) { setTimeout(async () => { try { const cur =
 function openUrl(u) { if (/^https?:\/\//i.test(u || '')) window.open(u, '_blank', 'noopener,noreferrer'); else toast('ลิงก์ไม่ถูกต้อง'); }
 function dlg(html, onSubmit) {
   const d = $('#dlg'); $('#dlgBody').innerHTML = html;
-  const f = $('#dlgForm'); f.onsubmit = async e => { if (e.submitter && e.submitter.value === 'cancel') { d.close(); return; } e.preventDefault(); try { if ((await onSubmit(new FormData(f), e.submitter)) !== false) d.close(); } catch (err) { toast(err.message === 'readonly' ? 'ออฟไลน์อยู่ แก้ไขไม่ได้' : 'ทำไม่สำเร็จ'); } };
+  const f = $('#dlgForm'); f.onsubmit = async e => { if (e.submitter && e.submitter.value === 'cancel') { d.close(); return; } e.preventDefault(); try { if ((await onSubmit(new FormData(f), e.submitter)) !== false) d.close(); } catch (err) { toast(err.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้' : 'ดำเนินการไม่สำเร็จ'); } };
   d.showModal(); const first = d.querySelector('input:not([type=hidden]):not([type=checkbox]),select,textarea'); if (first) first.focus();
 }
 document.addEventListener('change', e => { if (e.target.matches('#dlg [data-showpw]')) { const pw = e.target.closest('form').querySelector('[name=password]'); if (pw) pw.type = e.target.checked ? 'text' : 'password'; } });
@@ -43,7 +43,7 @@ async function flush() {
         S.etag = await ST.save(text, S.etag); ST.cache.set(text, S.etag); S.lastSync = new Date().toISOString(); syncBadge('✓ บันทึกออนไลน์แล้ว', 'ok'); return;
       } catch (e) {
         if (e.conflict) { const r = await ST.load(); if (r) { await V.absorb(r.text); S.etag = r.etag; S.merged = true; } S.dirty = true; continue; } // อีกเครื่องเพิ่งบันทึก → รวมแล้วบันทึกใหม่
-        S.dirty = true; syncBadge(e.message === 'login' ? '⚠ ต้องล็อกอิน Microsoft ใหม่' : '⚠ ยังไม่ได้บันทึก (ไม่มีเน็ต) จะลองใหม่', 'bad'); return;
+        S.dirty = true; syncBadge(e.message === 'login' ? '⚠ ต้องเข้าสู่ระบบ Microsoft ใหม่' : '⚠ ยังไม่ได้บันทึก (ไม่มีอินเทอร์เน็ต) ระบบจะลองใหม่', 'bad'); return;
       }
     }
     syncBadge('⚠ บันทึกไม่สำเร็จ ลองใหม่', 'bad');
@@ -54,7 +54,7 @@ async function pull(force) { // ดึงของเครื่องอื่
   if (!V.unlocked || S.saving) return;
   try {
     const tag = await ST.head();
-    if (S.readOnly && tag && tag === S.etag) { S.readOnly = false; syncBadge('✓ ข้อมูลล่าสุด', 'ok'); toast('กลับมาออนไลน์แล้ว แก้ไขได้'); } // เปิดตอนออฟไลน์ สำเนาตรงกับบนเน็ต → แก้ไขได้เลย
+    if (S.readOnly && tag && tag === S.etag) { S.readOnly = false; syncBadge('✓ ข้อมูลล่าสุด', 'ok'); toast('เชื่อมต่ออินเทอร์เน็ตแล้ว แก้ไขได้'); } // เปิดตอนออฟไลน์ สำเนาตรงกับบนเน็ต → แก้ไขได้เลย
     if (!force && tag === S.etag) { if (S.dirty) flush(); return; }
     const r = await ST.load(); if (!r) return;
     await V.absorb(r.text); S.etag = r.etag; ST.cache.set(r.text, r.etag); S.lastSync = new Date().toISOString();
@@ -63,7 +63,7 @@ async function pull(force) { // ดึงของเครื่องอื่
     S.pendingRender = true;
     if (S.dirty) await flush();
     softRender();
-  } catch (e) { syncBadge(e.message === 'login' ? '⚠ ต้องล็อกอิน Microsoft ใหม่' : '⚠ ออฟไลน์', 'bad'); }
+  } catch (e) { syncBadge(e.message === 'login' ? '⚠ ต้องเข้าสู่ระบบ Microsoft ใหม่' : '⚠ ไม่มีอินเทอร์เน็ต', 'bad'); }
 }
 function softRender() { // ไม่วาดใหม่ตอนกำลังพิมพ์/เปิดหน้าต่างแก้ไข
   const busy = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.matches('#q,#mq'));
@@ -91,7 +91,7 @@ async function boot(msg) {
   if (!ST.configured) return lockScreen('<div class="warn" style="margin-top:14px">ยังไม่ได้ตั้งค่า Microsoft (config.js)</div>');
   let red = { done: false }; try { red = await ST.handleRedirect(); } catch (e) { red = { error: e.message }; }
   if (!ST.signedIn()) {
-    lockScreen(`<p>เข้าสู่ระบบด้วยบัญชี Microsoft (บัญชีเดียวกับ NEXUS ออนไลน์) เพื่อเชื่อมข้อมูลใน OneDrive</p><div class="msg">${esc(red.error ? 'เข้าสู่ระบบไม่สำเร็จ: ' + red.error : '')}</div><button class="gold" id="msLogin" style="width:100%">เข้าสู่ระบบ Microsoft</button>`);
+    lockScreen(`<p>เข้าสู่ระบบด้วยบัญชี Microsoft เพื่อเชื่อมต่อข้อมูลใน OneDrive</p><div class="msg">${esc(red.error ? 'เข้าสู่ระบบไม่สำเร็จ: ' + red.error : '')}</div><button class="gold" id="msLogin" style="width:100%">เข้าสู่ระบบ Microsoft</button>`);
     $('#msLogin').onclick = () => ST.login(); return;
   }
   lockScreen('<p class="muted">กำลังโหลดข้อมูล…</p>');
@@ -101,7 +101,7 @@ async function boot(msg) {
     if (e.message === 'login') { ST.signOut(); return boot('การเข้าสู่ระบบหมดอายุ กรุณาเข้าสู่ระบบใหม่'); }
     const c = ST.cache.get(); if (!c) {
       const why = String(e && e.message || e || '').slice(0, 160), net = /fetch|load failed|network/i.test(why);
-      lockScreen(`<div class="warn" style="margin-top:14px">${net ? 'ต่อ OneDrive ไม่ได้ (เน็ต/สัญญาณ)' : 'โหลดข้อมูลจาก OneDrive ไม่สำเร็จ'} และเครื่องนี้ยังไม่มีสำเนา<br><small>สาเหตุ: ${esc(why || 'ไม่ทราบ')}</small></div>
+      lockScreen(`<div class="warn" style="margin-top:14px">${net ? 'เชื่อมต่อ OneDrive ไม่ได้ (อินเทอร์เน็ต/สัญญาณ)' : 'โหลดข้อมูลจาก OneDrive ไม่สำเร็จ'} และเครื่องนี้ยังไม่มีสำเนา<br><small>สาเหตุ: ${esc(why || 'ไม่ทราบ')}</small></div>
         <div class="row" style="justify-content:center;margin-top:10px"><button id="retry">ลองใหม่</button><button id="relogin">เข้าสู่ระบบ Microsoft ใหม่</button></div>`);
       $('#retry').onclick = () => boot(); $('#relogin').onclick = () => { ST.signOut(); boot(); }; return; }
     r = { text: c.text, etag: c.etag }; S.readOnly = true;
@@ -115,44 +115,44 @@ async function boot(msg) {
   unlockScreen(msg);
 }
 function setupScreen() {
-  lockScreen(`<form id="setupForm"><b>ตั้งรหัสเปิดโปรแกรม (ครั้งแรก)</b>
-    <label>รหัสใหม่ (อย่างน้อย 8 ตัว)<input type="password" name="p1" autocomplete="new-password" minlength="8" required></label>
-    <label>พิมพ์รหัสอีกครั้ง<input type="password" name="p2" autocomplete="new-password" minlength="8" required></label>
-    <div class="msg" id="lockMsg"></div><button class="gold" type="submit">ตั้งรหัส</button>
-    <small class="muted">ใช้รหัสนี้ทุกเครื่อง (คอม/มือถือ) · ตรวจแป้นพิมพ์ไทย/อังกฤษก่อนพิมพ์</small></form>`);
+  lockScreen(`<form id="setupForm"><b>ตั้งรหัสผ่านเข้าโปรแกรม (ครั้งแรก)</b>
+    <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)<input type="password" name="p1" autocomplete="new-password" minlength="8" required></label>
+    <label>ยืนยันรหัสผ่านอีกครั้ง<input type="password" name="p2" autocomplete="new-password" minlength="8" required></label>
+    <div class="msg" id="lockMsg"></div><button class="gold" type="submit">ตั้งรหัสผ่าน</button>
+    <small class="muted">ใช้รหัสผ่านนี้ทุกเครื่อง (คอมพิวเตอร์/โทรศัพท์มือถือ) · ตรวจสอบแป้นพิมพ์ภาษาไทย/อังกฤษก่อนพิมพ์</small></form>`);
   $('#setupForm').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target); const m = $('#lockMsg');
-    if (f.get('p1') !== f.get('p2')) { m.textContent = 'รหัส 2 ช่องไม่ตรงกัน'; return; }
+    if (f.get('p1') !== f.get('p2')) { m.textContent = 'รหัสผ่านทั้ง 2 ช่องไม่ตรงกัน'; return; }
     m.textContent = 'กำลังสร้าง…';
     const rk = await V.create(f.get('p1'));
     try { const text = await V.serialize(); S.etag = await ST.save(text, null); ST.cache.set(text, S.etag); }
-    catch (err) { V.lock(); m.textContent = err.conflict ? 'มีเครื่องอื่นตั้งรหัสไปแล้ว — โหลดหน้าใหม่แล้วใช้รหัสนั้น' : 'บันทึกขึ้น OneDrive ไม่สำเร็จ'; return; }
-    $('#lockBody').innerHTML = `<div style="text-align:left;display:grid;gap:10px;margin-top:14px"><b>รหัสกู้คืน (ใช้ตอนลืมรหัส)</b><div class="rk">${esc(rk)}</div>
-      <div class="warn">จดรหัสนี้ลงกระดาษเก็บไว้ที่ปลอดภัย <b>แสดงครั้งเดียว</b> ถ้าลืมทั้งรหัสเปิดโปรแกรมและรหัสกู้คืน จะเปิดข้อมูลไม่ได้อีก (ห้ามถ่ายรูปเก็บในมือถือ/ไลน์)</div>
-      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="rkOk" style="width:auto"> จดเก็บเรียบร้อยแล้ว</label><button class="gold" id="rkGo" disabled>เข้าใช้งาน</button></div>`;
+    catch (err) { V.lock(); m.textContent = err.conflict ? 'มีเครื่องอื่นตั้งรหัสผ่านไว้แล้ว — โหลดหน้าใหม่แล้วใช้รหัสผ่านนั้น' : 'บันทึกขึ้น OneDrive ไม่สำเร็จ'; return; }
+    $('#lockBody').innerHTML = `<div style="text-align:left;display:grid;gap:10px;margin-top:14px"><b>รหัสกู้คืน (ใช้เมื่อลืมรหัสผ่าน)</b><div class="rk">${esc(rk)}</div>
+      <div class="warn">จดรหัสนี้ลงกระดาษและเก็บไว้ในที่ปลอดภัย <b>แสดงเพียงครั้งเดียว</b> หากลืมทั้งรหัสผ่านและรหัสกู้คืน จะไม่สามารถเปิดข้อมูลได้อีก (ห้ามถ่ายภาพเก็บในโทรศัพท์มือถือหรือ LINE)</div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="rkOk" style="width:auto"> จดเก็บรหัสกู้คืนเรียบร้อยแล้ว</label><button class="gold" id="rkGo" disabled>เข้าใช้งาน</button></div>`;
     $('#rkOk').onchange = ev => { $('#rkGo').disabled = !ev.target.checked; };
     $('#rkGo').onclick = () => startApp();
   };
 }
 function unlockScreen(msg) {
-  lockScreen(`<form id="unlockForm"><div id="devUnlock"></div><label><span id="pwLabel">รหัสเปิดโปรแกรม</span><input type="password" name="pw" autocomplete="current-password" required></label>
+  lockScreen(`<form id="unlockForm"><div id="devUnlock"></div><label><span id="pwLabel">รหัสผ่าน</span><input type="password" name="pw" autocomplete="current-password" required></label>
     <div class="msg" id="lockMsg">${esc(msg || '')}</div><button class="gold" type="submit">เปิดโปรแกรม</button>
-    ${S.readOnly ? '<div class="warn">ออฟไลน์ — เปิดดูสำเนาล่าสุดในเครื่องได้ (แก้ไขไม่ได้)</div>' : ''}
-    ${S.restoreUp ? `<div class="warn">ไม่พบไฟล์ข้อมูลบน OneDrive (อาจถูกย้ายหรือลบ) แต่เครื่องนี้มีสำเนาเข้ารหัสล่าสุด${ST.cache.get()?.at ? ` (${esc(new Date(ST.cache.get().at).toLocaleString('th-TH'))})` : ''} — ใส่รหัสเพื่อเปิด แล้วระบบจะส่งสำเนานี้กลับขึ้น OneDrive ให้</div><button type="button" class="linkbtn" id="freshSetup">ไม่ใช้สำเนา — ตั้งรหัสใหม่ เริ่มข้อมูลว่าง</button>` : ''}
-    <div class="row" style="justify-content:space-between"><button type="button" class="linkbtn" id="useRk">ลืมรหัส? ใช้รหัสกู้คืน</button><button type="button" class="linkbtn" id="msOut">ออกจาก Microsoft</button></div></form>`);
+    ${S.readOnly ? '<div class="warn">ไม่มีอินเทอร์เน็ต — เปิดดูสำเนาล่าสุดในเครื่องได้ (แก้ไขไม่ได้)</div>' : ''}
+    ${S.restoreUp ? `<div class="warn">ไม่พบไฟล์ข้อมูลบน OneDrive (อาจถูกย้ายหรือลบ) แต่เครื่องนี้มีสำเนาเข้ารหัสล่าสุด${ST.cache.get()?.at ? ` (${esc(new Date(ST.cache.get().at).toLocaleString('th-TH'))})` : ''} — ใส่รหัสผ่านเพื่อเปิด แล้วระบบจะส่งสำเนานี้กลับขึ้น OneDrive ให้</div><button type="button" class="linkbtn" id="freshSetup">ไม่ใช้สำเนา — ตั้งรหัสผ่านใหม่ เริ่มต้นข้อมูลว่าง</button>` : ''}
+    <div class="row" style="justify-content:space-between"><button type="button" class="linkbtn" id="useRk">ลืมรหัสผ่าน? ใช้รหัสกู้คืน</button><button type="button" class="linkbtn" id="msOut">ออกจาก Microsoft</button></div></form>`);
   const form = $('#unlockForm'); let useRk = false; let fails = +(sessionStorage.getItem('tr-fails') || 0);
-  $('#useRk').onclick = () => { useRk = !useRk; $('#pwLabel').textContent = useRk ? 'รหัสกู้คืน (ตัวอักษร 24 ตัว)' : 'รหัสเปิดโปรแกรม'; const i = form.pw; i.type = useRk ? 'text' : 'password'; i.value = ''; i.focus(); $('#lockMsg').textContent = ''; $('#useRk').textContent = useRk ? 'กลับไปใช้รหัสเปิดโปรแกรม' : 'ลืมรหัส? ใช้รหัสกู้คืน'; };
+  $('#useRk').onclick = () => { useRk = !useRk; $('#pwLabel').textContent = useRk ? 'รหัสกู้คืน (ตัวอักษร 24 ตัว)' : 'รหัสผ่าน'; const i = form.pw; i.type = useRk ? 'text' : 'password'; i.value = ''; i.focus(); $('#lockMsg').textContent = ''; $('#useRk').textContent = useRk ? 'กลับไปใช้รหัสผ่าน' : 'ลืมรหัสผ่าน? ใช้รหัสกู้คืน'; };
   if ($('#freshSetup')) $('#freshSetup').onclick = () => { if (confirm('เริ่มข้อมูลว่างใหม่ทั้งหมด? สำเนาในเครื่องนี้จะไม่ถูกใช้ (ยังไม่ถูกลบจนกว่าจะบันทึกครั้งแรก)')) { S.restoreUp = false; S.remote = null; setupScreen(); } };
-  $('#msOut').onclick = async () => { if (confirm('ออกจากบัญชี Microsoft ในเครื่องนี้ และลบสำเนาในเครื่อง? (เลิกจำเครื่องนี้ด้วย)')) { ST.signOut(); if (DEV()) await DEV().forget(); boot(); } };
+  $('#msOut').onclick = async () => { if (confirm('ออกจากบัญชี Microsoft ในเครื่องนี้ และลบสำเนาในเครื่อง? (ยกเลิกการจดจำเครื่องนี้ด้วย)')) { ST.signOut(); if (DEV()) await DEV().forget(); boot(); } };
   form.onsubmit = async e => {
     e.preventDefault(); const m = $('#lockMsg');
-    const wait = +(sessionStorage.getItem('tr-wait') || 0) - Date.now(); if (wait > 0) { m.textContent = `ใส่ผิดหลายครั้ง รอ ${Math.ceil(wait / 1000)} วินาที`; return; }
-    const v = form.pw.value; if (!v) { m.textContent = 'ใส่รหัส หรือกดปุ่มด้านบน'; form.pw.focus(); return; }
-    m.textContent = 'กำลังตรวจ…';
+    const wait = +(sessionStorage.getItem('tr-wait') || 0) - Date.now(); if (wait > 0) { m.textContent = `ใส่รหัสผิดหลายครั้ง โปรดรอ ${Math.ceil(wait / 1000)} วินาที`; return; }
+    const v = form.pw.value; if (!v) { m.textContent = 'ใส่รหัสผ่าน หรือกดปุ่มด้านบน'; form.pw.focus(); return; }
+    m.textContent = 'กำลังตรวจสอบ…';
     try { await V.unlock(S.remote.text, useRk ? { recoveryKey: v } : { password: v }); }
     catch (err) {
       fails++; sessionStorage.setItem('tr-fails', fails); if (fails >= 5) sessionStorage.setItem('tr-wait', Date.now() + Math.min(300000, 30000 * 2 ** (fails - 5)));
-      m.textContent = err.message === 'wrong' ? 'รหัสไม่ถูกต้อง (ดูแป้นพิมพ์ไทย/อังกฤษด้วย)' : 'เปิดไฟล์ข้อมูลไม่ได้'; form.pw.select(); return;
+      m.textContent = err.message === 'wrong' ? 'รหัสผ่านไม่ถูกต้อง (ตรวจสอบแป้นพิมพ์ภาษาไทย/อังกฤษ)' : 'ไม่สามารถเปิดไฟล์ข้อมูลได้'; form.pw.select(); return;
     }
     sessionStorage.removeItem('tr-fails'); sessionStorage.removeItem('tr-wait');
     afterUnlock(); if (V.viaRecovery) forcePassword(); else offerDevice();
@@ -169,19 +169,19 @@ async function devButton(form) {
   let st = null; try { st = DEV() && await DEV().status(); } catch {}
   const box = $('#devUnlock'); if (!box) return;
   if (!st || st.expired || !S.remote || (st.vid && st.vid !== Vault.vid(S.remote.text))) {
-    if (st && st.expired) $('#lockMsg').textContent = 'การจำเครื่องนี้หมดอายุแล้ว ใส่รหัสอีกครั้ง';
+    if (st && st.expired) $('#lockMsg').textContent = 'การจดจำเครื่องนี้หมดอายุแล้ว โปรดใส่รหัสผ่าน';
     setTimeout(() => form.pw.focus(), 50); return;
   }
   const bio = st.mode === 'bio'; const rec = await DEV().load();
-  box.innerHTML = `<button type="button" class="gold devgo" id="devGo">${bio ? '🙂 เปิดด้วย Face ID / ลายนิ้วมือ' : '🔓 กดเข้าเลย (จำเครื่องนี้ไว้)'}</button><div class="or">หรือใส่รหัส</div>`;
+  box.innerHTML = `<button type="button" class="gold devgo" id="devGo">${bio ? '🙂 เปิดด้วย Face ID / ลายนิ้วมือ' : '🔓 เข้าใช้งานทันที (เครื่องที่จดจำไว้)'}</button><div class="or">หรือใส่รหัสผ่าน</div>`;
   form.pw.required = false;
   $('#devGo').onclick = async () => {
-    const m = $('#lockMsg'); m.textContent = bio ? 'สแกนหน้า/นิ้ว…' : 'กำลังเปิด…';
+    const m = $('#lockMsg'); m.textContent = bio ? 'กำลังสแกนใบหน้า/ลายนิ้วมือ…' : 'กำลังเปิด…';
     let raw;
     try { raw = await DEV().unlock(rec); }
-    catch (e) { m.textContent = e.name === 'NotAllowedError' ? 'ยกเลิก/สแกนไม่ผ่าน — ลองอีกครั้ง หรือใส่รหัส' : e.message === 'expired' ? 'การจำเครื่องนี้หมดอายุแล้ว ใส่รหัส' : 'เปิดด้วยเครื่องนี้ไม่ได้ — ใส่รหัสแทน'; if (e.message === 'expired' || e.message === 'none') box.innerHTML = ''; return; }
+    catch (e) { m.textContent = e.name === 'NotAllowedError' ? 'ยกเลิกหรือสแกนไม่ผ่าน — ลองอีกครั้ง หรือใส่รหัสผ่าน' : e.message === 'expired' ? 'การจดจำเครื่องนี้หมดอายุแล้ว โปรดใส่รหัสผ่าน' : 'เปิดด้วยวิธีนี้ไม่ได้ — โปรดใส่รหัสผ่าน'; if (e.message === 'expired' || e.message === 'none') box.innerHTML = ''; return; }
     try { await V.unlockWithDek(S.remote.text, raw); }
-    catch { await DEV().forget(); box.innerHTML = ''; m.textContent = 'ข้อมูลที่จำไว้ใช้กับไฟล์นี้ไม่ได้แล้ว (ตั้งตู้ใหม่?) — ใส่รหัส แล้วตั้งจำเครื่องใหม่'; form.pw.required = true; return; }
+    catch { await DEV().forget(); box.innerHTML = ''; m.textContent = 'ข้อมูลที่จดจำไว้ใช้กับไฟล์ข้อมูลนี้ไม่ได้แล้ว — โปรดใส่รหัสผ่าน แล้วตั้งค่าจดจำเครื่องใหม่'; form.pw.required = true; return; }
     sessionStorage.removeItem('tr-fails'); sessionStorage.removeItem('tr-wait'); afterUnlock();
   };
   if (!bio) setTimeout(() => $('#devGo') && $('#devGo').focus(), 50);
@@ -190,27 +190,27 @@ async function setupDevice(mode, days) {
   if (!V.unlocked) return;
   try {
     const r = await DEV().enable(new Uint8Array(V.dekRaw), mode, days, V.id);
-    toast(mode === 'bio' ? (r.prf ? 'ตั้ง Face ID/ลายนิ้วมือแล้ว — ครั้งหน้าสแกนเข้าได้เลย' : 'ตั้งแล้ว — ครั้งหน้าสแกนแล้วเข้าได้เลย') : 'จำเครื่องนี้แล้ว — ครั้งหน้ากดเข้าได้เลย');
+    toast(mode === 'bio' ? (r.prf ? 'ตั้งค่า Face ID/ลายนิ้วมือแล้ว — ครั้งถัดไปสแกนเพื่อเข้าใช้งานได้ทันที' : 'ตั้งค่าแล้ว — ครั้งถัดไปสแกนเพื่อเข้าใช้งานได้ทันที') : 'จดจำเครื่องนี้แล้ว — ครั้งถัดไปกดเข้าใช้งานได้ทันที');
     return true;
-  } catch (e) { toast(e.name === 'NotAllowedError' ? 'ยกเลิกการสแกน' : e.name === 'InvalidStateError' ? 'เครื่องนี้มีกุญแจเดิมอยู่ ลองใหม่อีกครั้ง' : 'ตั้งไม่สำเร็จ: ' + (e.message || e.name)); return false; }
+  } catch (e) { toast(e.name === 'NotAllowedError' ? 'ยกเลิกการสแกน' : e.name === 'InvalidStateError' ? 'เครื่องนี้มีกุญแจเดิมอยู่ โปรดลองใหม่อีกครั้ง' : 'ตั้งค่าไม่สำเร็จ: ' + (e.message || e.name)); return false; }
 }
 function deviceForm(bio) {
-  return `<label>จำไว้นาน<select name="days">${[[7, '7 วัน'], [30, '30 วัน'], [90, '90 วัน'], [365, '1 ปี']].map(([d, l]) => `<option value="${d}"${d === 30 ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-   <div class="dlg-acts" style="flex-wrap:wrap">${bio ? '<button class="gold" value="bio">🙂 ใช้ Face ID / ลายนิ้วมือ</button>' : ''}<button ${bio ? '' : 'class="gold" '}value="quick">🔓 กดเข้าเลย ไม่ต้องสแกน</button><button value="skip" formnovalidate>ไม่ต้อง</button></div>
-   <small class="muted">ใช้เฉพาะเครื่องส่วนตัว · ล็อกอัตโนมัติยังทำงานเหมือนเดิม · ยกเลิกได้ที่ ⚙️ ตั้งค่า → เครื่องนี้</small>`;
+  return `<label>ระยะเวลาจดจำ<select name="days">${[[7, '7 วัน'], [30, '30 วัน'], [90, '90 วัน'], [365, '1 ปี']].map(([d, l]) => `<option value="${d}"${d === 30 ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+   <div class="dlg-acts" style="flex-wrap:wrap">${bio ? '<button class="gold" value="bio">🙂 ใช้ Face ID / ลายนิ้วมือ</button>' : ''}<button ${bio ? '' : 'class="gold" '}value="quick">🔓 กดเข้าใช้งานได้ทันที (ไม่ต้องสแกน)</button><button value="skip" formnovalidate>ไม่ใช้</button></div>
+   <small class="muted">ใช้เฉพาะเครื่องส่วนตัวเท่านั้น · การล็อกอัตโนมัติยังทำงานตามปกติ · ยกเลิกได้ที่ ⚙️ ตั้งค่า → เครื่องนี้</small>`;
 }
 async function devCard() {
   const el = $('#devCard'); if (!el || !DEV()) return;
   let st = null, bio = false; try { st = await DEV().status(); bio = await DEV().bioAvailable(); } catch {}
   if (!$('#devCard')) return;
   const on = st && !st.expired;
-  el.innerHTML = on ? `<p>✅ จำเครื่องนี้แล้ว — ${st.mode === 'bio' ? `เปิดด้วย Face ID / ลายนิ้วมือ${st.prf ? '' : ' (แบบสแกนก่อนเปิด)'}` : 'กดเข้าเลยไม่ต้องสแกน'}<br><small class="muted">ถึง ${esc(fmtDate(st.until))}</small></p>
-     <div class="row"><button type="button" data-dev="change">เปลี่ยนแบบ / ต่ออายุ</button><button type="button" class="danger" data-dev="forget">ลืมเครื่องนี้</button></div>`
-    : `<p class="muted">${bio ? 'เครื่องนี้สแกนหน้า/นิ้วได้ — ' : ''}ตั้งไว้แล้วครั้งหน้าไม่ต้องพิมพ์รหัส${st && st.expired ? ' (ของเดิมหมดอายุแล้ว)' : ''}</p><button type="button" class="gold" data-dev="change">ตั้งจำเครื่องนี้</button>`;
+  el.innerHTML = on ? `<p>✅ จดจำเครื่องนี้แล้ว — ${st.mode === 'bio' ? `เปิดด้วย Face ID / ลายนิ้วมือ${st.prf ? '' : ' (แบบสแกนก่อนเปิด)'}` : 'กดเข้าใช้งานได้ทันที ไม่ต้องสแกน'}<br><small class="muted">ใช้ได้ถึง ${esc(fmtDate(st.until))}</small></p>
+     <div class="row"><button type="button" data-dev="change">เปลี่ยนวิธี / ต่ออายุ</button><button type="button" class="danger" data-dev="forget">ยกเลิกการจดจำเครื่องนี้</button></div>`
+    : `<p class="muted">${bio ? 'เครื่องนี้รองรับการสแกนใบหน้า/ลายนิ้วมือ — ' : ''}ตั้งค่าไว้แล้วครั้งถัดไปไม่ต้องพิมพ์รหัสผ่าน${st && st.expired ? ' (ของเดิมหมดอายุแล้ว)' : ''}</p><button type="button" class="gold" data-dev="change">ตั้งค่าจดจำเครื่องนี้</button>`;
   el.onclick = async e => {
     const b = e.target.closest('[data-dev]'); if (!b) return;
-    if (b.dataset.dev === 'forget') { if (!confirm('ลืมเครื่องนี้? ครั้งหน้าต้องพิมพ์รหัส')) return; await DEV().forget(); toast('ลืมเครื่องนี้แล้ว'); return devCard(); }
-    dlg(`<h3>จำเครื่องนี้</h3><p class="muted">เลือกวิธีเปิดครั้งหน้า (ใช้เฉพาะเครื่องนี้ ไม่มีผลกับเครื่องอื่น)</p>${deviceForm(bio)}`, async (f, sub) => {
+    if (b.dataset.dev === 'forget') { if (!confirm('ยกเลิกการจดจำเครื่องนี้? ครั้งถัดไปต้องพิมพ์รหัสผ่าน')) return; await DEV().forget(); toast('ยกเลิกการจดจำเครื่องนี้แล้ว'); return devCard(); }
+    dlg(`<h3>จดจำเครื่องนี้</h3><p class="muted">เลือกวิธีเข้าใช้งานครั้งถัดไป (มีผลเฉพาะเครื่องนี้ ไม่มีผลกับเครื่องอื่น)</p>${deviceForm(bio)}`, async (f, sub) => {
       if (!sub || sub.value === 'skip') return; if (await setupDevice(sub.value, +f.get('days') || 30)) localStorage.removeItem('tr-dev-ask'); devCard();
     });
   };
@@ -219,7 +219,7 @@ async function offerDevice() {
   if (!DEV() || localStorage.getItem('tr-dev-ask') === 'no') return;
   let st = null; try { st = await DEV().status(); } catch {} if (st && !st.expired) return;
   const bio = await DEV().bioAvailable();
-  dlg(`<h3>จำเครื่องนี้ไว้ไหม?</h3><p class="muted">ครั้งหน้าไม่ต้องพิมพ์รหัส${bio ? ' — สแกนหน้า/นิ้วแล้วเข้าได้เลย' : ' — กดปุ่มเดียวเข้าได้เลย'}</p>${deviceForm(bio)}
+  dlg(`<h3>ต้องการจดจำเครื่องนี้หรือไม่?</h3><p class="muted">ครั้งถัดไปไม่ต้องพิมพ์รหัสผ่าน${bio ? ' — สแกนใบหน้า/ลายนิ้วมือเพื่อเข้าใช้งาน' : ' — กดปุ่มเดียวเพื่อเข้าใช้งาน'}</p>${deviceForm(bio)}
    <label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" name="never" style="width:auto"> ไม่ต้องถามอีกในเครื่องนี้</label>`, async (f, sub) => {
     if (f.get('never')) localStorage.setItem('tr-dev-ask', 'no');
     if (!sub || sub.value === 'skip') return;
@@ -227,17 +227,17 @@ async function offerDevice() {
   });
 }
 function forcePassword() {
-  dlg(`<h3>ตั้งรหัสเปิดโปรแกรมใหม่</h3><p class="muted">เข้าด้วยรหัสกู้คืนแล้ว ให้ตั้งรหัสใหม่ (รหัสกู้คืนเดิมยังใช้ได้)</p>
-    <label>รหัสใหม่<input type="password" name="n1" minlength="8" required autocomplete="new-password"></label><label>พิมพ์อีกครั้ง<input type="password" name="n2" minlength="8" required autocomplete="new-password"></label>
+  dlg(`<h3>ตั้งรหัสผ่านใหม่</h3><p class="muted">เข้าใช้งานด้วยรหัสกู้คืนแล้ว โปรดตั้งรหัสผ่านใหม่ (รหัสกู้คืนเดิมยังใช้ได้)</p>
+    <label>รหัสผ่านใหม่<input type="password" name="n1" minlength="8" required autocomplete="new-password"></label><label>ยืนยันรหัสผ่าน<input type="password" name="n2" minlength="8" required autocomplete="new-password"></label>
     <div class="dlg-acts"><button class="gold" value="ok">บันทึก</button></div>`, async f => {
-    if (f.get('n1') !== f.get('n2')) { toast('รหัส 2 ช่องไม่ตรงกัน'); return false; }
-    await V.setPassword(f.get('n1')); changed(); toast('ตั้งรหัสใหม่แล้ว');
+    if (f.get('n1') !== f.get('n2')) { toast('รหัสผ่านทั้ง 2 ช่องไม่ตรงกัน'); return false; }
+    await V.setPassword(f.get('n1')); changed(); toast('ตั้งรหัสผ่านใหม่แล้ว');
   });
 }
 function startApp() {
   $('#lock').hidden = true; S.lastAct = Date.now();
-  $('#devBadge').textContent = isMobile() ? '📱 มือถือ' : '💻 คอม';
-  syncBadge(S.readOnly ? '⚠ ออฟไลน์ (ดูอย่างเดียว)' : '✓ ข้อมูลล่าสุด', S.readOnly ? 'bad' : 'ok');
+  $('#devBadge').textContent = isMobile() ? '📱 โทรศัพท์' : '💻 คอมพิวเตอร์';
+  syncBadge(S.readOnly ? '⚠ ไม่มีอินเทอร์เน็ต (ดูได้อย่างเดียว)' : '✓ ข้อมูลล่าสุด', S.readOnly ? 'bad' : 'ok');
   render();
 }
 
@@ -259,9 +259,9 @@ window.TRACE_APP = {
 
 // ---------- แท็บ ----------
 const TOOLS = [
-  { tab: 'cams', ic: '🔐', name: 'กล้อง ตร. (รหัส + แผนที่)', desc: 'เลือกหน่วย → สน./สภ. คัดลอกอีเมล/รหัสเข้าระบบกล้อง แล้วเปิดแผนที่กล้องของหน่วยนั้น' },
-  { tab: 'time', ic: '⏱️', name: 'เทียบเวลากล้อง', desc: 'เทียบเวลาหน้างาน ถ่ายจอ DVR ได้รายงาน LINE + ภาพกำกับเวลา, แปลงเวลา, Timeline' },
-  { tab: 'speed', ic: '🚗', name: 'ระยะทาง-ความเร็ว', desc: 'ความเร็วเท่านี้ วิ่งได้กี่กิโล ใช้กี่นาที · กล้อง 2 จุด → ความเร็วเฉลี่ย' }
+  { tab: 'cams', ic: '🔐', name: 'กล้อง ตร. (รหัสเข้าระบบและแผนที่)', desc: 'เลือกหน่วย → สน./สภ. คัดลอกอีเมลและรหัสผ่านเข้าระบบกล้อง แล้วเปิดแผนที่กล้องของหน่วยนั้น' },
+  { tab: 'time', ic: '⏱️', name: 'เทียบเวลากล้อง', desc: 'เทียบเวลาหน้างาน ถ่ายภาพหน้าจอ DVR/NVR ได้รายงาน LINE และภาพกำกับเวลา · แปลงเวลา · ลำดับเวลา (Timeline)' },
+  { tab: 'speed', ic: '🚗', name: 'ระยะทาง-ความเร็ว', desc: 'คำนวณระยะทาง ความเร็ว และเวลาเดินทาง · กล้อง 2 จุด → ความเร็วเฉลี่ย' }
 ];
 function setTab(tab) { S.tab = tab; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); scrollTo(0, 0); }
 $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && V.unlocked) setTab(b.dataset.tab); };
@@ -275,15 +275,15 @@ function render() {
     if (S.tab === 'time') return window.TRACE_TIME ? window.TRACE_TIME.render(v) : (v.innerHTML = '');
     if (S.tab === 'speed') return window.TRACE_SPEED ? window.TRACE_SPEED.render(v) : (v.innerHTML = '');
     if (S.tab === 'settings') return renderSettings(v);
-  } catch (e) { v.innerHTML = '<div class="warn">แสดงหน้านี้ไม่ได้</div>'; console.error(e); }
+  } catch (e) { v.innerHTML = '<div class="warn">ไม่สามารถแสดงหน้านี้ได้</div>'; console.error(e); }
 }
 function renderHome(v) {
   const creds = V.list('creds'); const cams = creds.filter(x => x.kind === 'camera').length, logs = creds.length - cams;
   v.innerHTML = `<h2>เครื่องมือสืบสวน</h2>
    <div class="tools">${TOOLS.map(x => `<button type="button" class="tool${x.soon ? ' soon' : ''}" ${x.tab ? `data-go="${x.tab}"` : 'disabled'}><span class="ic">${x.ic}</span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small>${x.soon ? '<span class="tag">เร็ว ๆ นี้</span>' : ''}${x.tab === 'cams' ? `<span class="tag">${cams} สถานี</span>` : ''}</button>`).join('')}</div>
-   ${logs ? `<p class="muted" style="margin-top:10px">มีรหัสอื่นเก่า ${logs} รายการ (ซ่อนเมนูแล้ว ข้อมูลยังอยู่) <button type="button" class="ghost" data-go="logins">เปิดดู</button></p>` : ''}
-   ${!cams ? `<div class="card" style="margin-top:14px"><b>ยังไม่มีรหัสกล้อง</b><p class="muted">ไปที่ ⚙️ ตั้งค่า → นำเข้า แล้วเลือกไฟล์ Excel รหัสกล้องเดิม (+ ไฟล์ข้อมูลพื้นที่กล้อง)</p><button class="gold" data-go="settings">ไปนำเข้า</button></div>` : ''}
-   <p class="muted" style="margin-top:16px">ข้อมูลชุดเดียวเข้ารหัสอยู่ใน OneDrive — เปิดจากคอมหรือมือถือก็เป็นข้อมูลเดียวกัน แก้ที่ไหนอีกเครื่องเห็นภายในไม่กี่วินาที · ล็อกเองเมื่อไม่ได้ใช้ ${esc(V.data.settings.idleMin || 10)} นาที</p>`;
+   ${logs ? `<p class="muted" style="margin-top:10px">มีรหัสเข้าระบบอื่น (ชุดเดิม) ${logs} รายการ (ซ่อนเมนูแล้ว ข้อมูลยังอยู่ครบ) <button type="button" class="ghost" data-go="logins">เปิดดู</button></p>` : ''}
+   ${!cams ? `<div class="card" style="margin-top:14px"><b>ยังไม่มีรหัสกล้อง</b><p class="muted">ไปที่ ⚙️ ตั้งค่า → นำเข้า แล้วเลือกไฟล์ Excel รหัสกล้อง ตร. (และไฟล์ข้อมูลพื้นที่กล้อง ถ้ามี)</p><button class="gold" data-go="settings">ไปหน้านำเข้า</button></div>` : ''}
+   <p class="muted" style="margin-top:16px">ข้อมูลชุดเดียวเข้ารหัสอยู่ใน OneDrive — เปิดจากคอมพิวเตอร์หรือโทรศัพท์มือถือเป็นข้อมูลชุดเดียวกัน แก้ไขที่เครื่องใด เครื่องอื่นจะเห็นภายในไม่กี่วินาที · ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน ${esc(V.data.settings.idleMin || 10)} นาที</p>`;
   v.onclick = e => { const g = e.target.closest('[data-go]'); if (g) setTab(g.dataset.go); };
 }
 
@@ -294,7 +294,7 @@ function itemCard(x) {
    <div class="item-h"><div><b>${esc(x.name)}</b><br><small class="muted">${esc(x.group || '')}${x.source && /\.txt$/i.test(x.source) ? ' · ' + esc(x.source) : ''}</small></div>
     <div class="acts"><button type="button" data-a="edit" title="แก้ไข">✏️</button><button type="button" class="danger" data-a="del" title="ลบ">🗑</button></div></div>
    <div class="kv"><span class="k">${camera ? 'อีเมล' : 'ผู้ใช้'}</span><code>${x.user ? esc(x.user) : '—'}</code><span></span><button type="button" data-a="cuser" ${x.user ? '' : 'disabled'}>คัดลอก</button></div>
-   <div class="kv"><span class="k">รหัส</span><code data-pw>${x.password ? (shown ? esc(x.password) : '••••••••') : '—'}</code><button type="button" class="ghost" data-a="show" ${x.password ? '' : 'disabled'}>${shown ? '🙈' : '👁'}</button><button type="button" data-a="cpw" ${x.password ? '' : 'disabled'}>คัดลอก</button></div>
+   <div class="kv"><span class="k">รหัสผ่าน</span><code data-pw>${x.password ? (shown ? esc(x.password) : '••••••••') : '—'}</code><button type="button" class="ghost" data-a="show" ${x.password ? '' : 'disabled'}>${shown ? '🙈' : '👁'}</button><button type="button" data-a="cpw" ${x.password ? '' : 'disabled'}>คัดลอก</button></div>
    ${x.note ? `<div class="kv"><span class="k">หมายเหตุ</span><code data-note>••••</code><button type="button" class="ghost" data-a="note">👁</button><span></span></div>` : ''}
    <div class="acts">${x.url ? `<button type="button" data-a="url">🌐 เปิดเว็บ</button>` : ''}${x.mapUrl ? `<button type="button" data-a="map">🗺️ แผนที่กล้อง ${esc(x.mapLabel || '')}</button>` : ''}</div>
   </article>`;
@@ -324,18 +324,18 @@ function renderCams(v) {
   let body;
   if (q) {
     const hits = units.map(u => ({ ...u, items: u.items.filter(x => nk(`${x.name} ${x.group} ${u.name} ${u.area} ${x.user}`).includes(q)) })).filter(u => u.items.length || nk(u.name).includes(q));
-    body = `<p class="muted">พบ ${hits.reduce((n, u) => n + u.items.length, 0)} สถานี ใน ${hits.length} หน่วย</p>` + (hits.map(u => unitHead(u) + `<div class="list">${u.items.map(card).join('')}</div>`).join('') || '<div class="empty">ไม่พบ — ลองพิมพ์แค่ชื่อ เช่น คูคต, หัวหมาก, น.4</div>');
+    body = `<p class="muted">พบ ${hits.reduce((n, u) => n + u.items.length, 0)} สถานี ใน ${hits.length} หน่วย</p>` + (hits.map(u => unitHead(u) + `<div class="list">${u.items.map(card).join('')}</div>`).join('') || '<div class="empty">ไม่พบข้อมูล — ลองพิมพ์เฉพาะชื่อ เช่น คูคต, หัวหมาก, น.4</div>');
   } else if (U) {
-    body = `<div class="row" style="margin-bottom:10px"><button type="button" data-unit="">← ทุกหน่วย</button></div>${unitHead(U)}<div class="list">${U.items.map(card).join('') || '<div class="empty">หน่วยนี้ยังไม่มีรหัสสถานี</div>'}</div>`;
+    body = `<div class="row" style="margin-bottom:10px"><button type="button" data-unit="">← ทุกหน่วย</button></div>${unitHead(U)}<div class="list">${U.items.map(card).join('') || '<div class="empty">หน่วยนี้ยังไม่มีรหัสผ่านของสถานี</div>'}</div>`;
   } else {
     const areas = [...new Set(units.map(u => u.area || 'อื่น ๆ'))];
-    body = areas.map(a => `<h3 class="cam-area">${esc(a === 'นครบาล' ? 'นครบาล (บช.น.)' : a)}</h3><div class="areas">${units.filter(u => (u.area || 'อื่น ๆ') === a).map(u => `<div class="area"><button type="button" class="main" data-unit="${esc(u.name)}"><b>${esc(u.name)}</b><small class="muted">${u.items.length} สถานี · ดูรหัส</small></button>${u.url ? `<button type="button" data-mu="${esc(u.url)}">🗺️ แผนที่</button>` : ''}</div>`).join('')}</div>`).join('')
-      || '<div class="empty">ยังไม่มีข้อมูลกล้อง — ⚙️ ตั้งค่า → นำเข้า → เลือกไฟล์ "แผนที่กล้อง ตร. ….xlsx" (+ ไฟล์ .txt ถ้ามี)</div>';
+    body = areas.map(a => `<h3 class="cam-area">${esc(a === 'นครบาล' ? 'นครบาล (บช.น.)' : a)}</h3><div class="areas">${units.filter(u => (u.area || 'อื่น ๆ') === a).map(u => `<div class="area"><button type="button" class="main" data-unit="${esc(u.name)}"><b>${esc(u.name)}</b><small class="muted">${u.items.length} สถานี · ดูรหัสผ่าน</small></button>${u.url ? `<button type="button" data-mu="${esc(u.url)}">🗺️ แผนที่</button>` : ''}</div>`).join('')}</div>`).join('')
+      || '<div class="empty">ยังไม่มีข้อมูลกล้อง — ไปที่ ⚙️ ตั้งค่า → นำเข้า → เลือกไฟล์ "แผนที่กล้อง ตร. ….xlsx" (และไฟล์ .txt ถ้ามี)</div>';
   }
-  v.innerHTML = `<h2>🔐 กล้อง ตร. — รหัส + แผนที่</h2>
-   <div class="search"><input type="search" id="q" value="${esc(S.camQ)}" placeholder="ค้น สน./สภ./หน่วย เช่น คูคต, หัวหมาก, น.4" autocomplete="off"><button type="button" class="gold" data-a="add">＋ เพิ่ม</button></div>
-   <p class="muted">${total} สถานี · ${units.length} หน่วย · เลือกหน่วยเพื่อดูรหัสแต่ละสถานี กดคัดลอกแล้วเปิดแผนที่ได้เลย (รหัสซ่อนไว้ กด 👁 ดู · คลิปบอร์ดล้างเองใน 30 วิ)</p>${body}
-   ${V.list('stations').length ? '<p style="margin-top:14px"><button type="button" class="ghost" data-go-maps>📇 ข้อมูลติดต่อพื้นที่กล้อง (ชุดเดิมจาก NEXUS)</button></p>' : ''}`;
+  v.innerHTML = `<h2>🔐 กล้อง ตร. — รหัสเข้าระบบและแผนที่</h2>
+   <div class="search"><input type="search" id="q" value="${esc(S.camQ)}" placeholder="ค้นหา สน./สภ./หน่วย เช่น คูคต, หัวหมาก, น.4" autocomplete="off"><button type="button" class="gold" data-a="add">＋ เพิ่ม</button></div>
+   <p class="muted">${total} สถานี · ${units.length} หน่วย · เลือกหน่วยเพื่อดูรหัสผ่านของแต่ละสถานี กดคัดลอกแล้วเปิดแผนที่ได้ทันที (รหัสผ่านซ่อนไว้ กด 👁 เพื่อดู · คลิปบอร์ดจะล้างอัตโนมัติใน 30 วินาที)</p>${body}
+   ${V.list('stations').length ? '<p style="margin-top:14px"><button type="button" class="ghost" data-go-maps>📇 ข้อมูลติดต่อพื้นที่กล้อง (ชุดเดิม)</button></p>' : ''}`;
   const qi = $('#q'); qi.oninput = () => { S.camQ = qi.value; const pos = qi.selectionStart; renderCams(v); const n = $('#q'); n.focus(); try { n.setSelectionRange(pos, pos); } catch {} };
   v.onclick = async e => {
     const un = e.target.closest('[data-unit]'); if (un) { S.camG = un.dataset.unit; scrollTo(0, 0); return renderCams(v); }
@@ -351,11 +351,11 @@ function renderCreds(v, kind) {
   const list = all.filter(x => (!camera || !S.camG || x.group === S.camG) && (!q || nk(`${x.name} ${x.group} ${x.mapLabel} ${x.user} ${x.url}`).includes(q)))
     .sort((a, b) => (a.group || '').localeCompare(b.group || '', 'th') || a.name.localeCompare(b.name, 'th'));
   const maps = camera ? V.list('maps') : [];
-  v.innerHTML = `<h2>${camera ? '🔐 รหัสเข้าระบบกล้อง ตร.' : '🗝️ รหัส/ล็อกอินระบบอื่น'}</h2>
-   <div class="search"><input type="search" id="q" value="${esc(camera ? S.camQ : S.logQ)}" placeholder="${camera ? 'ค้นชื่อ สน. / สภ. / พื้นที่ เช่น คูคต, หัวหมาก, บก.น.4' : 'ค้นชื่อระบบ / ผู้ใช้ / ลิงก์'}" autocomplete="off"><button type="button" class="gold" data-a="add">＋ เพิ่ม</button></div>
+  v.innerHTML = `<h2>${camera ? '🔐 รหัสเข้าระบบกล้อง ตร.' : '🗝️ รหัสเข้าระบบอื่น'}</h2>
+   <div class="search"><input type="search" id="q" value="${esc(camera ? S.camQ : S.logQ)}" placeholder="${camera ? 'ค้นหาชื่อ สน. / สภ. / พื้นที่ เช่น คูคต, หัวหมาก, บก.น.4' : 'ค้นหาชื่อระบบ / ชื่อผู้ใช้ / ลิงก์'}" autocomplete="off"><button type="button" class="gold" data-a="add">＋ เพิ่ม</button></div>
    ${camera && groups.length ? `<div class="chips"><button type="button" class="${S.camG ? '' : 'on'}" data-g="">ทั้งหมด ${all.length}</button>${groups.map(g => `<button type="button" class="${S.camG === g ? 'on' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
    ${maps.length ? `<div class="mapbtns" style="margin-bottom:10px">${maps.map(m => `<button type="button" data-mu="${esc(m.url)}">🗺️ ${esc(m.label)}</button>`).join('')}</div>` : ''}
-   <p class="muted">พบ ${list.length} รายการ · รหัสซ่อนไว้ กด 👁 เพื่อดู หรือกดคัดลอก (คลิปบอร์ดล้างเองใน 30 วินาที)</p>
+   <p class="muted">พบ ${list.length} รายการ · รหัสผ่านซ่อนไว้ กด 👁 เพื่อดู หรือกดคัดลอก (คลิปบอร์ดจะล้างอัตโนมัติใน 30 วินาที)</p>
    <div class="list">${list.slice(0, 300).map(itemCard).join('') || `<div class="empty">${all.length ? 'ไม่พบรายการที่ตรงคำค้น' : camera ? 'ยังไม่มีรหัสกล้อง — นำเข้าได้ที่ ⚙️ ตั้งค่า หรือกด ＋ เพิ่ม' : 'ยังไม่มีรายการ — กด ＋ เพิ่ม'}</div>`}</div>`;
   const qi = $('#q'); qi.oninput = () => { if (camera) S.camQ = qi.value; else S.logQ = qi.value; const pos = qi.selectionStart; renderCreds(v, kind); const n = $('#q'); n.focus(); try { n.setSelectionRange(pos, pos); } catch {} };
   v.onclick = e => { const g = e.target.closest('[data-g]'); if (g) { S.camG = g.dataset.g; return renderCreds(v, kind); } return credClick(e, v, kind); };
@@ -368,32 +368,32 @@ async function credClick(e, v, kind) {
     const card = b.closest('[data-id]'); const x = card && V.data.creds[card.dataset.id]; if (!x) return;
     try {
       if (a === 'cuser') return copyText(x.user, camera ? 'อีเมล' : 'ชื่อผู้ใช้');
-      if (a === 'cpw') { await copyText(x.password, 'รหัส (ล้างใน 30 วิ)'); clearClipboardLater(x.password); return; }
+      if (a === 'cpw') { await copyText(x.password, 'รหัสผ่าน (ล้างใน 30 วินาที)'); clearClipboardLater(x.password); return; }
       if (a === 'show') { const el = card.querySelector('[data-pw]'); if (S.shown.has(x.id)) { S.shown.delete(x.id); el.textContent = '••••••••'; b.textContent = '👁'; } else { S.shown.add(x.id); el.textContent = x.password; b.textContent = '🙈'; setTimeout(() => { if (S.shown.has(x.id) && el.isConnected) { S.shown.delete(x.id); el.textContent = '••••••••'; b.textContent = '👁'; } }, 60000); } return; }
       if (a === 'note') { const el = card.querySelector('[data-note]'); el.textContent = el.textContent === '••••' ? x.note : '••••'; return; }
       if (a === 'url') return openUrl(x.url);
       if (a === 'map') return openUrl(x.mapUrl);
       if (a === 'edit') return editItem(x.id, kind);
-      if (a === 'del') { if (!confirm(`ลบ "${x.name}" ? (ย้ายไปถังขยะ กู้คืนได้ที่ ⚙️ ตั้งค่า)`)) return; if (S.readOnly) throw Error('readonly'); V.remove('creds', x.id); changed(); toast('ย้ายไปถังขยะแล้ว'); return renderCreds(v, kind); }
-    } catch (err) { toast(err.message === 'readonly' ? 'ออฟไลน์อยู่ แก้ไขไม่ได้' : 'ทำไม่สำเร็จ'); }
+      if (a === 'del') { if (!confirm(`ลบ "${x.name}" ? (ย้ายไปถังขยะ สามารถกู้คืนได้ที่ ⚙️ ตั้งค่า)`)) return; if (S.readOnly) throw Error('readonly'); V.remove('creds', x.id); changed(); toast('ย้ายไปถังขยะแล้ว'); return renderCreds(v, kind); }
+    } catch (err) { toast(err.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้' : 'ดำเนินการไม่สำเร็จ'); }
 }
 function editItem(id, kind) {
   const x = id ? { ...V.data.creds[id] } : { kind, group: kind === 'camera' ? S.camG : '', name: '', url: '', user: '', password: '', note: '', mapUrl: '', mapLabel: '' };
   const camera = x.kind === 'camera';
-  dlg(`<h3>${id ? 'แก้ไข' : 'เพิ่ม'}${camera ? 'รหัสกล้อง' : 'รหัส/ล็อกอิน'}</h3>
+  dlg(`<h3>${id ? 'แก้ไข' : 'เพิ่ม'}${camera ? 'รหัสเข้าระบบกล้อง' : 'รหัสเข้าระบบ'}</h3>
    <label>${camera ? 'ชื่อ สน./สภ.' : 'ชื่อระบบ'} *<input name="name" value="${esc(x.name)}" required></label>
    <label>${camera ? 'กลุ่ม/พื้นที่ (เช่น บก.น.4, ภ.จว.ปทุมธานี)' : 'กลุ่ม (ไม่บังคับ)'}<input name="group" value="${esc(x.group)}" list="grpList"></label>
    <datalist id="grpList">${[...new Set(V.list('creds').filter(i => i.kind === x.kind).map(i => i.group).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
    ${camera ? '' : `<label>ลิงก์เว็บ<input name="url" type="url" value="${esc(x.url)}" placeholder="https://…"></label>`}
    <label>${camera ? 'อีเมล' : 'ชื่อผู้ใช้'}<input name="user" value="${esc(x.user)}" autocomplete="off"></label>
-   <label>รหัส<input name="password" type="password" value="${esc(x.password)}" autocomplete="new-password"></label>
-   <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-showpw style="width:auto"> แสดงรหัส</label>
+   <label>รหัสผ่าน<input name="password" type="password" value="${esc(x.password)}" autocomplete="new-password"></label>
+   <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-showpw style="width:auto"> แสดงรหัสผ่าน</label>
    <label>หมายเหตุ<textarea name="note" rows="2">${esc(x.note)}</textarea></label>
    ${camera ? `<label>ลิงก์แผนที่กล้อง (My Maps)<input name="mapUrl" type="url" value="${esc(x.mapUrl)}"></label><label>ชื่อแผนที่<input name="mapLabel" value="${esc(x.mapLabel)}"></label>` : ''}
    <div class="dlg-acts"><button value="cancel" formnovalidate>ยกเลิก</button><button class="gold" value="ok">บันทึก</button></div>`, f => {
     const item = { ...x, id: id || newId(camera ? 'C' : 'L') };
     for (const [k, max] of [['name', 200], ['group', 120], ['url', 1000], ['user', 300], ['password', 500], ['note', 2000], ['mapUrl', 1000], ['mapLabel', 120]]) if (f.has(k)) item[k] = str(f.get(k), max);
-    if (!item.name) { toast('ใส่ชื่อก่อน'); return false; }
+    if (!item.name) { toast('โปรดระบุชื่อก่อน'); return false; }
     if (S.readOnly) throw Error('readonly');
     V.put('creds', item); changed(); toast('บันทึกแล้ว'); render();
   });
@@ -411,18 +411,18 @@ function mapGroups(records) {
 }
 const recCard = r => `<article class="item"><span class="kicker">${esc(r.areaGroup)} · ${esc(r.cameraArea)}</span><b>${esc(r.stationDisplay)}</b><small class="muted">${esc(r.division)} · รหัสพื้นที่ ${esc(String(r.cameraArea || '').replace('กล้อง ', ''))}</small>
   <div class="kv"><span class="k">อีเมล</span><code>${r.email ? esc(r.email) : 'ยังไม่มีข้อมูล'}</code><span></span><button type="button" data-ce="${esc(r.email)}" ${r.email ? '' : 'disabled'}>คัดลอก</button></div>
-  <div class="kv"><span class="k">ไลน์/ต่อ</span><code>${r.lineId ? esc(r.lineId) : 'ยังไม่มีข้อมูล'}</code><span></span><button type="button" data-ce="${esc(r.lineId)}" ${r.lineId ? '' : 'disabled'}>คัดลอก</button></div></article>`;
+  <div class="kv"><span class="k">LINE/ติดต่อ</span><code>${r.lineId ? esc(r.lineId) : 'ยังไม่มีข้อมูล'}</code><span></span><button type="button" data-ce="${esc(r.lineId)}" ${r.lineId ? '' : 'disabled'}>คัดลอก</button></div></article>`;
 function renderMaps(v) {
   const stations = V.list('stations').sort((a, b) => (a.order || 0) - (b.order || 0)); const links = V.list('maps');
-  if (!stations.length && !links.length) { v.innerHTML = `<h2>🗺️ แผนที่กล้อง ตร.</h2><div class="empty">ยังไม่มีข้อมูลพื้นที่กล้อง — ⚙️ ตั้งค่า → นำเข้า → เลือกไฟล์ "ข้อมูลพื้นที่กล้อง (นำเข้า TRACE).json"</div>`; return; }
+  if (!stations.length && !links.length) { v.innerHTML = `<h2>🗺️ แผนที่กล้อง ตร.</h2><div class="empty">ยังไม่มีข้อมูลพื้นที่กล้อง — ไปที่ ⚙️ ตั้งค่า → นำเข้า → เลือกไฟล์ "ข้อมูลพื้นที่กล้อง (นำเข้า TRACE).json"</div>`; return; }
   const all = mapGroups(stations); const q = S.mapQ.trim().toLowerCase();
   const head = `<h2>🗺️ แผนที่กล้อง ตร.</h2><div class="mapbtns" style="margin-bottom:10px">${links.map(l => `<button type="button" data-mu="${esc(l.url)}">🗺️ ${esc(l.label)}</button>`).join('')}</div>
-   <div class="chips"><button type="button" class="${S.mapMode === 'browse' ? 'on' : ''}" data-mode="browse">พื้นที่ทั้งหมด</button><button type="button" class="${S.mapMode === 'search' ? 'on' : ''}" data-mode="search">ค้นหาเร็ว</button></div>`;
+   <div class="chips"><button type="button" class="${S.mapMode === 'browse' ? 'on' : ''}" data-mode="browse">พื้นที่ทั้งหมด</button><button type="button" class="${S.mapMode === 'search' ? 'on' : ''}" data-mode="search">ค้นหา</button></div>`;
   let body = '';
   if (S.mapMode === 'search') {
     const recs = q ? stations.filter(r => [r.areaGroup, r.cameraArea, r.division, r.stationType, r.stationName, r.stationDisplay, r.email, r.lineId, r.mapLabel].join(' ').toLowerCase().includes(q) || nk([r.stationDisplay, r.stationName, r.division].join(' ')).includes(nk(q))) : [];
     const gs = mapGroups(recs);
-    body = `<div class="search"><input type="search" id="mq" value="${esc(S.mapQ)}" placeholder="เช่น สน.หัวหมาก, คูคต, น.4, ภ.จว.ปทุมธานี" autocomplete="off"></div><p class="muted">${q ? `ผลค้นหา ${recs.length} สถานี ใน ${gs.length} พื้นที่` : 'พิมพ์ชื่อ สน./สภ. หรือพื้นที่'}</p>
+    body = `<div class="search"><input type="search" id="mq" value="${esc(S.mapQ)}" placeholder="เช่น สน.หัวหมาก, คูคต, น.4, ภ.จว.ปทุมธานี" autocomplete="off"></div><p class="muted">${q ? `ผลค้นหา ${recs.length} สถานี ใน ${gs.length} พื้นที่` : 'พิมพ์ชื่อ สน./สภ. หรือพื้นที่ที่ต้องการค้นหา'}</p>
      ${gs.map(g => `<div class="card"><div class="item-h"><div><span class="kicker">${esc(g.areaGroup)} · ${esc(g.cameraArea || g.label)}</span><h3>${esc(g.label)}</h3><small class="muted">${g.records.length} สถานี</small></div>${g.mapUrl ? `<button type="button" class="pri" data-mu="${esc(g.mapUrl)}">เปิดแผนที่</button>` : ''}</div><div class="list">${g.records.map(recCard).join('')}</div></div>`).join('') || (q ? '<div class="empty">ไม่พบพื้นที่ที่ตรงคำค้น</div>' : '')}`;
   } else {
     const g = all.find(x => x.key === S.mapGroup);
@@ -457,15 +457,15 @@ function planCams(d) {
 async function analyzeImport(files) {
   const out = { cams: null, seed: null, history: null, backup: null, errors: [] };
   const camFiles = files.filter(f => /\.(xlsx|txt)$/i.test(f.name));
-  if (camFiles.length) { try { out.cams = await window.TRACE_XLSX.readCameraFiles(camFiles); out.camPlan = planCams(out.cams); } catch { out.errors.push('อ่าน Excel/ข้อความไม่ได้'); } }
+  if (camFiles.length) { try { out.cams = await window.TRACE_XLSX.readCameraFiles(camFiles); out.camPlan = planCams(out.cams); } catch { out.errors.push('ไม่สามารถอ่านไฟล์ Excel/ข้อความได้'); } }
   for (const f of files.filter(f => /\.json$/i.test(f.name))) {
     try {
       const j = JSON.parse(new TextDecoder().decode(f.bytes).replace(/^\uFEFF/, ''));
       if (j.format === 'NEXUS-TRACE-SEED') out.seed = j;
       else if (j.format === 'NEXUS-TIMECMP-EXPORT') out.history = j;
-      else if (j.format === 'NEXUS-TRACE-VAULT') out.errors.push(`${f.name} เป็นไฟล์สำรอง — ใช้ปุ่ม "กู้คืนจากไฟล์สำรอง"`);
-      else out.errors.push(`${f.name} ไม่ใช่ไฟล์ที่รู้จัก`);
-    } catch { out.errors.push(`${f.name} อ่านไม่ได้`); }
+      else if (j.format === 'NEXUS-TRACE-VAULT') out.errors.push(`${f.name} เป็นไฟล์สำรอง — โปรดใช้ปุ่ม "กู้คืนจากไฟล์สำรอง"`);
+      else out.errors.push(`${f.name} ไม่ใช่ไฟล์ที่ระบบรองรับ`);
+    } catch { out.errors.push(`${f.name} ไม่สามารถอ่านได้`); }
   }
   return out;
 }
@@ -500,7 +500,7 @@ async function downloadBackup() {
   await flush(); const text = await V.serialize();
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `TRACE-สำรอง-${stamp()}.json`;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast('ดาวน์โหลดไฟล์สำรอง (เข้ารหัส) แล้ว — ย้ายไปเก็บใน USB');
+  toast('ดาวน์โหลดไฟล์สำรอง (เข้ารหัส) แล้ว — โปรดย้ายไปเก็บใน USB');
 }
 async function restoreFrom(text, password) {
   const B = new Vault(); await B.unlock(text, { password });
@@ -518,27 +518,27 @@ function renderSettings(v) {
   const trash = V.trash('creds');
   v.innerHTML = `<h2>⚙️ ตั้งค่า</h2>
    <div class="grid2">
-    <div class="card"><h3>🔑 รหัสเปิดโปรแกรม</h3><button type="button" data-s="pw">เปลี่ยนรหัส</button>
-     <label style="margin-top:10px">ล็อกเองเมื่อไม่ได้ใช้<select id="idle">${[5, 10, 15, 30, 60].map(m => `<option value="${m}" ${m === (+V.data.settings.idleMin || 10) ? 'selected' : ''}>${m} นาที</option>`).join('')}</select></label>
-     <small class="muted">ใช้กับทุกเครื่อง แต่ละเครื่องล็อกแยกกัน</small></div>
-    <div class="card"><h3>📱 เครื่องนี้ (Face ID / จำเครื่อง)</h3><div id="devCard"><p class="muted">กำลังตรวจ…</p></div></div>
-    <div class="card"><h3>🔗 การเชื่อมข้อมูล</h3><p>ไฟล์ข้อมูล: <code>OneDrive\\${esc(ST.file.replace(/\//g, '\\'))}</code> (เข้ารหัส)</p>
-     <p>สถานะ: <span class="sync ${S.readOnly ? 'bad' : 'ok'}">${esc(S.syncMsg)}</span>${S.lastSync ? `<br><small class="muted">ซิงก์ล่าสุด ${esc(fmtDate(S.lastSync))}</small>` : ''}</p>
+    <div class="card"><h3>🔑 รหัสผ่านเข้าโปรแกรม</h3><button type="button" data-s="pw">เปลี่ยนรหัสผ่าน</button>
+     <label style="margin-top:10px">ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน<select id="idle">${[5, 10, 15, 30, 60].map(m => `<option value="${m}" ${m === (+V.data.settings.idleMin || 10) ? 'selected' : ''}>${m} นาที</option>`).join('')}</select></label>
+     <small class="muted">ใช้กับทุกเครื่อง โดยแต่ละเครื่องล็อกแยกกัน</small></div>
+    <div class="card"><h3>📱 เครื่องนี้ (Face ID / จดจำเครื่อง)</h3><div id="devCard"><p class="muted">กำลังตรวจสอบ…</p></div></div>
+    <div class="card"><h3>🔗 การเชื่อมต่อข้อมูล</h3><p>ไฟล์ข้อมูล: <code>OneDrive\\${esc(ST.file.replace(/\//g, '\\'))}</code> (เข้ารหัส)</p>
+     <p>สถานะ: <span class="sync ${S.readOnly ? 'bad' : 'ok'}">${esc(S.syncMsg)}</span>${S.lastSync ? `<br><small class="muted">ซิงก์ข้อมูลล่าสุด ${esc(fmtDate(S.lastSync))}</small>` : ''}</p>
      <div class="row"><button type="button" data-s="sync">🔄 ดึงข้อมูลล่าสุด</button><button type="button" class="ghost" data-s="msout">ออกจาก Microsoft ในเครื่องนี้</button></div>
-     <small class="muted">เปิดจากเครื่องไหนก็ได้: คอม (ไอคอน NEXUS TRACE) หรือมือถือ (ลิงก์เว็บ → "เพิ่มไปยังหน้าจอหลัก")</small></div>
+     <small class="muted">เปิดได้จากทุกเครื่อง: คอมพิวเตอร์ (ไอคอน NEXUS TRACE) หรือโทรศัพท์มือถือ (ลิงก์เว็บ → "เพิ่มไปยังหน้าจอหลัก")</small></div>
    </div>
-   <div class="card"><h3>📥 นำเข้า</h3><p class="muted">เลือกได้หลายไฟล์พร้อมกัน: Excel/.txt รหัสกล้อง · "ข้อมูลพื้นที่กล้อง (นำเข้า TRACE).json" · ประวัติเทียบเวลาจาก NEXUS — ดูตัวอย่างก่อนยืนยันเสมอ ไม่ลบรายการเดิม</p>
+   <div class="card"><h3>📥 นำเข้า</h3><p class="muted">เลือกได้หลายไฟล์พร้อมกัน: Excel/.txt รหัสกล้อง · "ข้อมูลพื้นที่กล้อง (นำเข้า TRACE).json" · ไฟล์ประวัติเทียบเวลา (.json) — แสดงตัวอย่างก่อนยืนยันทุกครั้ง และไม่ลบรายการเดิม</p>
     <label class="shot">📄 เลือกไฟล์<input type="file" id="impFiles" accept=".xlsx,.txt,.json" multiple hidden></label><div id="impRes"></div>
-    ${imports.length ? `<details style="margin-top:8px"><summary>ประวัตินำเข้า</summary><table class="t">${imports.map(i => `<tr><td>${esc(fmtDate(i.at))}</td><td>${esc((i.files || []).join(', '))}</td><td>${i.new || i.changed ? `รหัสใหม่ ${i.new} · อัปเดต ${i.changed}` : ''}${i.stations ? ` พื้นที่ ${i.stations}` : ''}${i.history ? ` ประวัติ ${i.history}` : ''}</td></tr>`).join('')}</table></details>` : ''}</div>
+    ${imports.length ? `<details style="margin-top:8px"><summary>ประวัติการนำเข้า</summary><table class="t">${imports.map(i => `<tr><td>${esc(fmtDate(i.at))}</td><td>${esc((i.files || []).join(', '))}</td><td>${i.new || i.changed ? `รหัสใหม่ ${i.new} · อัปเดต ${i.changed}` : ''}${i.stations ? ` พื้นที่ ${i.stations}` : ''}${i.history ? ` ประวัติ ${i.history}` : ''}</td></tr>`).join('')}</table></details>` : ''}</div>
    <div class="card"><h3>💾 สำรองข้อมูล</h3>
-    <p>• คอม: ทุกครั้งที่เปิด TRACE จากไอคอน จะสำรองไฟล์ลง <code>C:\\NEXUS-TRACE-สำรอง</code> วันละครั้ง (เก็บ 14 ชุด ไม่ลง OneDrive)<br>• OneDrive เก็บประวัติไฟล์ย้อนหลังให้อีกชั้น<br>• ดาวน์โหลดเก็บใส่ USB เองได้</p>
+    <p>• คอมพิวเตอร์: เมื่อเปิด TRACE จากไอคอน ระบบจะสำรองไฟล์ลง <code>C:\\NEXUS-TRACE-สำรอง</code> วันละครั้ง (เก็บ 14 ชุด ไม่อัปโหลดขึ้น OneDrive)<br>• OneDrive เก็บประวัติไฟล์ย้อนหลังไว้อีกชั้นหนึ่ง<br>• ดาวน์โหลดไปเก็บใน USB ได้เอง</p>
     <div class="row"><button type="button" class="pri" data-s="bkDl">⬇ ดาวน์โหลดไฟล์สำรอง</button><label class="shot" style="padding:8px 14px;border-width:1px">♻ กู้คืนจากไฟล์สำรอง<input type="file" id="rsFile" accept=".json" hidden></label></div>
-    <small class="muted">ไฟล์สำรองเข้ารหัส เปิดได้ด้วยรหัสเปิดโปรแกรม (ของตอนสำรอง) เท่านั้น</small></div>
-   <div class="card"><h3>🗑 ถังขยะ (${trash.length})</h3>${trash.length ? `<table class="t">${trash.map(x => `<tr data-id="${esc(x.id)}"><td><b>${esc(x.name)}</b><br><small class="muted">${esc(x.group || '')} · ลบเมื่อ ${esc(fmtDate(x.deletedAt))}</small></td><td style="white-space:nowrap"><button type="button" data-s="tRestore">กู้คืน</button> <button type="button" class="danger" data-s="tPurge">ลบถาวร</button></td></tr>`).join('')}</table>` : '<p class="muted">ว่าง</p>'}</div>`;
+    <small class="muted">ไฟล์สำรองเข้ารหัสไว้ เปิดได้ด้วยรหัสผ่าน ณ วันที่สำรองเท่านั้น</small></div>
+   <div class="card"><h3>🗑 ถังขยะ (${trash.length})</h3>${trash.length ? `<table class="t">${trash.map(x => `<tr data-id="${esc(x.id)}"><td><b>${esc(x.name)}</b><br><small class="muted">${esc(x.group || '')} · ลบเมื่อ ${esc(fmtDate(x.deletedAt))}</small></td><td style="white-space:nowrap"><button type="button" data-s="tRestore">กู้คืน</button> <button type="button" class="danger" data-s="tPurge">ลบถาวร</button></td></tr>`).join('')}</table>` : '<p class="muted">ไม่มีรายการ</p>'}</div>`;
   devCard();
-  $('#idle').onchange = e => { try { V.setSetting('idleMin', +e.target.value); changed(); toast('บันทึกแล้ว'); } catch { toast('ออฟไลน์อยู่ แก้ไขไม่ได้'); } };
+  $('#idle').onchange = e => { try { V.setSetting('idleMin', +e.target.value); changed(); toast('บันทึกแล้ว'); } catch { toast('ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้'); } };
   $('#impFiles').onchange = async ev => {
-    const files = await readPicked(ev.target.files); ev.target.value = ''; const out = $('#impRes'); out.innerHTML = '<p class="muted">กำลังอ่าน…</p>';
+    const files = await readPicked(ev.target.files); ev.target.value = ''; const out = $('#impRes'); out.innerHTML = '<p class="muted">กำลังอ่านไฟล์…</p>';
     const a = await analyzeImport(files); a.names = files.map(f => f.name);
     const cp = a.camPlan || []; const cnt = s => cp.filter(p => p.status === s).length;
     const groups = {}; for (const p of cp) { const g = groups[p.inc.group] || (groups[p.inc.group] = { new: 0, changed: 0, same: 0 }); g[p.status]++; }
@@ -547,42 +547,42 @@ function renderSettings(v) {
      ${a.cams ? `<div class="ok" style="margin-top:10px">รหัสกล้องจาก ${esc(a.cams.files.join(', '))}: พบ ${cp.length} สถานี — <b>ใหม่ ${cnt('new')}</b> · อัปเดต ${cnt('changed')} · เหมือนเดิม ${cnt('same')} · ลิงก์แผนที่ ${a.cams.maps.length}</div>
        <table class="t"><tr><th>กลุ่ม</th><th>ใหม่</th><th>อัปเดต</th><th>เหมือนเดิม</th></tr>${Object.entries(groups).map(([g, x]) => `<tr><td>${esc(g)}</td><td>${x.new}</td><td>${x.changed}</td><td>${x.same}</td></tr>`).join('')}</table>` : ''}
      ${a.seed ? `<div class="ok" style="margin-top:8px">ข้อมูลพื้นที่กล้อง ${(a.seed.stations || []).length} สถานี · แผนที่รวม ${(a.seed.links || []).length} ลิงก์</div>` : ''}
-     ${a.history ? `<div class="ok" style="margin-top:8px">ประวัติเทียบเวลาจาก NEXUS ${(a.history.items || []).length} รายการ</div>` : ''}
-     ${todo ? `<button type="button" class="gold" id="impGo" style="margin-top:8px">ยืนยันนำเข้า</button>` : '<p class="muted">ไม่มีอะไรต้องนำเข้า</p>'}`;
-    const go = $('#impGo'); if (go) go.onclick = () => { try { applyImport(a); toast('นำเข้าแล้ว'); renderSettings(v); } catch (e) { toast(e.message === 'readonly' ? 'ออฟไลน์อยู่ แก้ไขไม่ได้' : 'นำเข้าไม่สำเร็จ'); } };
+     ${a.history ? `<div class="ok" style="margin-top:8px">ประวัติเทียบเวลา ${(a.history.items || []).length} รายการ</div>` : ''}
+     ${todo ? `<button type="button" class="gold" id="impGo" style="margin-top:8px">ยืนยันนำเข้า</button>` : '<p class="muted">ไม่มีรายการที่ต้องนำเข้า</p>'}`;
+    const go = $('#impGo'); if (go) go.onclick = () => { try { applyImport(a); toast('นำเข้าข้อมูลแล้ว'); renderSettings(v); } catch (e) { toast(e.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้' : 'นำเข้าไม่สำเร็จ'); } };
   };
   $('#rsFile').onchange = async ev => {
     const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; const text = await f.text();
     try { Vault.parse(text); } catch { toast('ไฟล์นี้ไม่ใช่ไฟล์สำรอง TRACE'); return; }
-    dlg(`<h3>กู้คืนจากไฟล์สำรอง</h3><p>${esc(f.name)}</p><div class="warn">ข้อมูลปัจจุบัน (รหัสกล้อง/รหัสอื่น/แผนที่/ประวัติเทียบเวลา) จะถูกแทนด้วยชุดนี้ทุกเครื่อง — รายการที่ไม่มีในไฟล์สำรองจะย้ายไปถังขยะ (กู้คืนได้)</div>
-      <label>รหัสเปิดโปรแกรม ณ ตอนที่สำรองไฟล์นี้<input type="password" name="pw" required></label><div class="dlg-acts"><button value="cancel" formnovalidate>ยกเลิก</button><button class="gold" value="ok">กู้คืน</button></div>`, async fd => {
+    dlg(`<h3>กู้คืนจากไฟล์สำรอง</h3><p>${esc(f.name)}</p><div class="warn">ข้อมูลปัจจุบัน (รหัสกล้อง/รหัสอื่น/แผนที่/ประวัติเทียบเวลา) จะถูกแทนที่ด้วยชุดนี้ในทุกเครื่อง — รายการที่ไม่มีในไฟล์สำรองจะย้ายไปถังขยะ (กู้คืนได้)</div>
+      <label>รหัสผ่าน ณ วันที่สำรองไฟล์นี้<input type="password" name="pw" required></label><div class="dlg-acts"><button value="cancel" formnovalidate>ยกเลิก</button><button class="gold" value="ok">กู้คืน</button></div>`, async fd => {
       if (S.readOnly) throw Error('readonly');
-      try { await restoreFrom(text, fd.get('pw')); } catch (e) { if (e.message === 'readonly') throw e; toast('รหัสไม่ถูกสำหรับไฟล์นี้'); return false; }
-      toast('กู้คืนแล้ว'); render();
+      try { await restoreFrom(text, fd.get('pw')); } catch (e) { if (e.message === 'readonly') throw e; toast('รหัสผ่านไม่ถูกต้องสำหรับไฟล์นี้'); return false; }
+      toast('กู้คืนข้อมูลแล้ว'); render();
     });
   };
   v.onclick = async e => {
     const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s;
     try {
-      if (k === 'pw') return dlg(`<h3>เปลี่ยนรหัสเปิดโปรแกรม</h3><label>รหัสเดิม<input type="password" name="cur" required autocomplete="current-password"></label>
-        <label>รหัสใหม่ (อย่างน้อย 8 ตัว)<input type="password" name="n1" minlength="8" required autocomplete="new-password"></label><label>พิมพ์อีกครั้ง<input type="password" name="n2" minlength="8" required autocomplete="new-password"></label>
-        <small class="muted">ใช้รหัสใหม่ทุกเครื่องตั้งแต่ครั้งถัดไป · รหัสกู้คืนเดิมยังใช้ได้</small><div class="dlg-acts"><button value="cancel" formnovalidate>ยกเลิก</button><button class="gold" value="ok">บันทึก</button></div>`, async f => {
+      if (k === 'pw') return dlg(`<h3>เปลี่ยนรหัสผ่าน</h3><label>รหัสผ่านเดิม<input type="password" name="cur" required autocomplete="current-password"></label>
+        <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)<input type="password" name="n1" minlength="8" required autocomplete="new-password"></label><label>ยืนยันรหัสผ่าน<input type="password" name="n2" minlength="8" required autocomplete="new-password"></label>
+        <small class="muted">ใช้รหัสผ่านใหม่ในทุกเครื่องตั้งแต่ครั้งถัดไป · รหัสกู้คืนเดิมยังใช้ได้</small><div class="dlg-acts"><button value="cancel" formnovalidate>ยกเลิก</button><button class="gold" value="ok">บันทึก</button></div>`, async f => {
         if (S.readOnly) throw Error('readonly');
-        if (f.get('n1') !== f.get('n2')) { toast('รหัสใหม่ 2 ช่องไม่ตรงกัน'); return false; }
-        try { await V.setPassword(f.get('n1'), f.get('cur')); } catch { toast('รหัสเดิมไม่ถูก'); return false; }
-        changed(); toast('เปลี่ยนรหัสแล้ว');
+        if (f.get('n1') !== f.get('n2')) { toast('รหัสผ่านใหม่ทั้ง 2 ช่องไม่ตรงกัน'); return false; }
+        try { await V.setPassword(f.get('n1'), f.get('cur')); } catch { toast('รหัสผ่านเดิมไม่ถูกต้อง'); return false; }
+        changed(); toast('เปลี่ยนรหัสผ่านแล้ว');
       });
       if (k === 'sync') { await pull(true); toast('ดึงข้อมูลล่าสุดแล้ว'); return renderSettings(v); }
       if (k === 'msout') { if (confirm('ออกจากบัญชี Microsoft ในเครื่องนี้ และลบสำเนาในเครื่อง? (ข้อมูลใน OneDrive ยังอยู่)')) { await flush(); V.lock(); ST.signOut(); if (DEV()) await DEV().forget(); boot(); } return; }
       if (k === 'bkDl') return downloadBackup();
       if (k === 'tRestore' || k === 'tPurge') {
         const id = b.closest('[data-id]').dataset.id;
-        if (k === 'tPurge' && !confirm('ลบถาวร กู้คืนไม่ได้ ยืนยัน?')) return;
+        if (k === 'tPurge' && !confirm('ลบถาวรและไม่สามารถกู้คืนได้ ยืนยันหรือไม่?')) return;
         if (S.readOnly) throw Error('readonly');
         if (k === 'tRestore') V.restore('creds', id); else V.purge('creds', id);
         changed(); toast(k === 'tRestore' ? 'กู้คืนแล้ว' : 'ลบถาวรแล้ว'); return renderSettings(v);
       }
-    } catch (err) { toast(err.message === 'readonly' ? 'ออฟไลน์อยู่ แก้ไขไม่ได้' : 'ทำไม่สำเร็จ'); }
+    } catch (err) { toast(err.message === 'readonly' ? 'ไม่มีอินเทอร์เน็ต ไม่สามารถแก้ไขได้' : 'ดำเนินการไม่สำเร็จ'); }
   };
 }
 
