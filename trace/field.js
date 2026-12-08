@@ -89,6 +89,7 @@ function html() {
    <details><summary class="muted">ผู้ตรวจบนภาพสแตมป์ (จำไว้ในเครื่องนี้)</summary><div class="grid2" style="margin-top:6px"><label>ผู้ตรวจ<input id="fwInsp" value="${v('insp')}" placeholder="ยศ ชื่อ นามสกุล"></label><label>หน่วย<input id="fwUnit" value="${v('unit')}"></label></div></details>
    <pre class="res" id="fwLine" style="font-family:inherit;margin:0"></pre>
    <div class="row"><button type="button" class="pri" data-f="copyLine">คัดลอกรายงาน LINE</button><button type="button" data-f="line">📤 ส่ง LINE (ข้อความ+ภาพ)</button><button type="button" data-f="img">💾 ภาพเทียบเวลา</button>${F.fphoto ? '<button type="button" data-f="fimg">💾 ภาพที่พบ</button>' : ''}<button type="button" data-f="para">คัดลอกย่อหน้ารายงาน</button><button type="button" data-f="save">เก็บเข้ารายการ</button><button type="button" data-f="csv">📊 ตาราง Excel ทุกจุด</button><button type="button" class="ghost" data-f="clear">ล้างหน้านี้</button></div>
+   <div class="warn" id="fwQueue"${Q.length ? '' : ' hidden'}>⏳ รอเก็บเข้ารายการ ${Q.length} รายการ (ออฟไลน์)</div>
   </div></details>`;
 }
 function show() {
@@ -106,7 +107,7 @@ function mount(v) {
   const anchor = v.querySelector('details.tcard'); if (!anchor) return;
   anchor.insertAdjacentHTML('beforebegin', html());
   const card = $('#fwCard');
-  card.addEventListener('input', e => { const k = FIELDS[e.target.id]; if (!k) return; F[k] = e.target.value; if (k === 'insp' || k === 'unit') localStorage.setItem('tr-' + k, F[k]); if (k === 'map') { const c = coordsFrom(F.map); if (c) { F.lat = c.lat; F.lng = c.lng; $('#fwCoord').textContent = `พิกัด ${c.lat}, ${c.lng}`; } } show(); });
+  card.addEventListener('input', e => { const k = FIELDS[e.target.id]; if (!k) return; F[k] = e.target.value; if (k === 'insp' || k === 'unit') localStorage.setItem('tr-' + k, F[k]); if (k === 'map') { const c = coordsFrom(F.map); if (c) { F.lat = c.lat; F.lng = c.lng; $('#fwCoord').textContent = `พิกัด ${c.lat}, ${c.lng}`; } else if (/goo\.gl|maps\.app/.test(F.map)) $('#fwCoord').textContent = 'ลิงก์สั้นเก็บไว้เปิดแผนที่ได้ แต่ไม่มีตัวเลขพิกัด — ถ้าอยู่ที่จุดกด 📡 GPS'; } show(); });
   card.addEventListener('change', e => { if (e.target.id === 'fwTol') { F.tol = e.target.value; show(); } if (e.target.id === 'fwPick') pick(e.target); if (e.target.id === 'fwFPick') pickFound(e.target); if (e.target.id === 'fwShape') { F.shape = e.target.value; localStorage.setItem('tr-shape', F.shape); const bx = $('#fwBox'); if (bx) bx.classList.toggle('oval', F.shape === 'oval'); } });
   card.addEventListener('click', onClick);
   boxDraw();
@@ -222,9 +223,20 @@ async function onClick(e) {
     for (const file of files) { const l = document.createElement('a'); l.href = URL.createObjectURL(file); l.download = file.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); }
     return app.toast(a === 'line' ? `คัดลอกข้อความแล้ว + บันทึกภาพ ${files.length} ภาพ (แนบใน LINE เอง)` : 'บันทึกภาพแล้ว (โฟลเดอร์ดาวน์โหลด)');
   }  if (a === 'save') { const ev = evTimes(c);
-    try { app.putTimecmp({ kind: 'field', label: [t(F.inc), siteLine()].filter(Boolean).join(' · '), inc: F.inc, site: F.site, srv: F.srv, cam: F.cam, map: F.map, lat: F.lat, lng: F.lng, realAt: c.real.toISOString(), camAt: c.cam.toISOString(), offsetSec: Math.round(c.diff / 1000), tolSec: c.tol, found: F.found, foundCamAt: ev.found ? ev.cam.toISOString() : '', text: lineText(c), para: paraText(c) }); window.TRACE_TIME.hist && window.TRACE_TIME.hist(); app.toast('เก็บเข้ารายการแล้ว (เห็นทุกเครื่อง · ภาพไม่ได้เก็บ ให้บันทึกภาพสแตมป์แยก)'); }
-    catch { app.toast('ออฟไลน์อยู่ เก็บไม่ได้ — คัดลอกข้อความไว้ก่อน'); } }
+    const item = { kind: 'field', label: [t(F.inc), siteLine()].filter(Boolean).join(' · '), inc: F.inc, site: F.site, srv: F.srv, cam: F.cam, map: F.map, lat: F.lat, lng: F.lng, realAt: c.real.toISOString(), camAt: c.cam.toISOString(), offsetSec: Math.round(c.diff / 1000), tolSec: c.tol, found: F.found, foundCamAt: ev.found ? ev.cam.toISOString() : '', text: lineText(c), para: paraText(c) };
+    try { app.putTimecmp(item); window.TRACE_TIME.hist && window.TRACE_TIME.hist(); app.toast('เก็บเข้ารายการแล้ว (เห็นทุกเครื่อง · ภาพไม่ได้เก็บ ให้บันทึกภาพแยก)'); }
+    catch { Q.push(item); queueNote(); app.toast(`ออฟไลน์อยู่ — พักไว้ ${Q.length} รายการ จะเก็บให้เองเมื่อมีเน็ต (อย่าปิดหน้านี้)`); } }
 }
+// พักรายการตอนออฟไลน์ (เก็บในหน่วยความจำเท่านั้น ไม่เขียนลงเครื่องแบบไม่เข้ารหัส) → มีเน็ตแล้วเก็บเข้ารายการเอง
+const Q = [];
+function queueNote() { const el = $('#fwQueue'); if (el) { el.hidden = !Q.length; el.textContent = `⏳ รอเก็บเข้ารายการ ${Q.length} รายการ (ออฟไลน์) — จะเก็บให้เองเมื่อมีเน็ต อย่าปิดหน้านี้`; } }
+function flushQueue() {
+  if (!Q.length || !A()) return; let n = 0;
+  while (Q.length) { try { A().putTimecmp(Q[0]); Q.shift(); n++; } catch { break; } }
+  if (n) { queueNote(); window.TRACE_TIME && window.TRACE_TIME.hist && $('#hList') && window.TRACE_TIME.hist(); A().toast(`เก็บรายการที่พักไว้แล้ว ${n} รายการ`); }
+}
+setInterval(flushQueue, 10000); addEventListener('online', () => setTimeout(flushQueue, 4000));
+addEventListener('beforeunload', e => { if (Q.length) { e.preventDefault(); e.returnValue = ''; } });
 // เปิดรายการที่เก็บไว้กลับมาแก้/ส่งใหม่ (ภาพไม่ได้เก็บ ต้องเลือกใหม่)
 function load(x) {
   const d = s => { const v = s ? new Date(s) : null; return v && !isNaN(v) ? inp(v) : ''; };
@@ -246,5 +258,5 @@ function exportCsv() {
   l.download = `ตารางเทียบเวลากล้อง ${n.getFullYear() + 543}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 4000);
   A().toast(`ส่งออก ${items.length} จุดแล้ว (โฟลเดอร์ดาวน์โหลด)`);
 }
-window.TRACE_FIELD = { mount, load, exportCsv, parseTh, calc: () => calc(), _F: F };
+window.TRACE_FIELD = { mount, load, exportCsv, parseTh, calc: () => calc(), _F: F, _t: { lineText, paraText, evTimes, coordsFrom, exifDate, dur } }; // _t = ให้ tests/unit-field.cjs ตรวจสูตร
 })();

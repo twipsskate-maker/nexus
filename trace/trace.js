@@ -53,7 +53,9 @@ async function flush() {
 async function pull(force) { // ดึงของเครื่องอื่นมารวม
   if (!V.unlocked || S.saving) return;
   try {
-    const tag = await ST.head(); if (!force && tag === S.etag) { if (S.dirty) flush(); return; }
+    const tag = await ST.head();
+    if (S.readOnly && tag && tag === S.etag) { S.readOnly = false; syncBadge('✓ ข้อมูลล่าสุด', 'ok'); toast('กลับมาออนไลน์แล้ว แก้ไขได้'); } // เปิดตอนออฟไลน์ สำเนาตรงกับบนเน็ต → แก้ไขได้เลย
+    if (!force && tag === S.etag) { if (S.dirty) flush(); return; }
     const r = await ST.load(); if (!r) return;
     await V.absorb(r.text); S.etag = r.etag; ST.cache.set(r.text, r.etag); S.lastSync = new Date().toISOString();
     if (S.readOnly) { S.readOnly = false; toast('กลับมาออนไลน์แล้ว'); }
@@ -100,8 +102,12 @@ async function boot(msg) {
     const c = ST.cache.get(); if (!c) { lockScreen(`<div class="warn" style="margin-top:14px">เชื่อมต่อไม่ได้ และเครื่องนี้ยังไม่มีสำเนา — ต่อเน็ตแล้วลองใหม่</div><button id="retry" style="margin-top:10px">ลองใหม่</button>`); $('#retry').onclick = () => boot(); return; }
     r = { text: c.text, etag: c.etag }; S.readOnly = true;
   }
-  S.remote = r;
-  if (!r) return setupScreen();
+  S.remote = r; S.restoreUp = false;
+  if (!r) { // ไม่มีไฟล์บน OneDrive — ถ้าเครื่องนี้มีสำเนาเข้ารหัส ห้ามพาไปตั้งรหัสใหม่ (จะได้ข้อมูลว่าง) ให้กู้จากสำเนาขึ้นไปแทน
+    const c = ST.cache.get();
+    if (c && c.text) { S.remote = { text: c.text, etag: null }; S.restoreUp = true; return unlockScreen(msg); }
+    return setupScreen();
+  }
   unlockScreen(msg);
 }
 function setupScreen() {
@@ -128,9 +134,11 @@ function unlockScreen(msg) {
   lockScreen(`<form id="unlockForm"><label><span id="pwLabel">รหัสเปิดโปรแกรม</span><input type="password" name="pw" autocomplete="current-password" required></label>
     <div class="msg" id="lockMsg">${esc(msg || '')}</div><button class="gold" type="submit">เปิดโปรแกรม</button>
     ${S.readOnly ? '<div class="warn">ออฟไลน์ — เปิดดูสำเนาล่าสุดในเครื่องได้ (แก้ไขไม่ได้)</div>' : ''}
+    ${S.restoreUp ? `<div class="warn">ไม่พบไฟล์ข้อมูลบน OneDrive (อาจถูกย้ายหรือลบ) แต่เครื่องนี้มีสำเนาเข้ารหัสล่าสุด${ST.cache.get()?.at ? ` (${esc(new Date(ST.cache.get().at).toLocaleString('th-TH'))})` : ''} — ใส่รหัสเพื่อเปิด แล้วระบบจะส่งสำเนานี้กลับขึ้น OneDrive ให้</div><button type="button" class="linkbtn" id="freshSetup">ไม่ใช้สำเนา — ตั้งรหัสใหม่ เริ่มข้อมูลว่าง</button>` : ''}
     <div class="row" style="justify-content:space-between"><button type="button" class="linkbtn" id="useRk">ลืมรหัส? ใช้รหัสกู้คืน</button><button type="button" class="linkbtn" id="msOut">ออกจาก Microsoft</button></div></form>`);
   const form = $('#unlockForm'); let useRk = false; let fails = +(sessionStorage.getItem('tr-fails') || 0);
   $('#useRk').onclick = () => { useRk = !useRk; $('#pwLabel').textContent = useRk ? 'รหัสกู้คืน (ตัวอักษร 24 ตัว)' : 'รหัสเปิดโปรแกรม'; const i = form.pw; i.type = useRk ? 'text' : 'password'; i.value = ''; i.focus(); $('#lockMsg').textContent = ''; $('#useRk').textContent = useRk ? 'กลับไปใช้รหัสเปิดโปรแกรม' : 'ลืมรหัส? ใช้รหัสกู้คืน'; };
+  if ($('#freshSetup')) $('#freshSetup').onclick = () => { if (confirm('เริ่มข้อมูลว่างใหม่ทั้งหมด? สำเนาในเครื่องนี้จะไม่ถูกใช้ (ยังไม่ถูกลบจนกว่าจะบันทึกครั้งแรก)')) { S.restoreUp = false; S.remote = null; setupScreen(); } };
   $('#msOut').onclick = () => { if (confirm('ออกจากบัญชี Microsoft ในเครื่องนี้ และลบสำเนาในเครื่อง?')) { ST.signOut(); boot(); } };
   form.onsubmit = async e => {
     e.preventDefault(); const m = $('#lockMsg');
@@ -143,6 +151,7 @@ function unlockScreen(msg) {
     }
     sessionStorage.removeItem('tr-fails'); sessionStorage.removeItem('tr-wait');
     S.etag = S.remote.etag; S.remote = null; startApp(); if (V.viaRecovery) forcePassword();
+    if (S.restoreUp) { S.restoreUp = false; S.dirty = true; flush().then(() => { if (!S.dirty) toast('ส่งสำเนาในเครื่องกลับขึ้น OneDrive แล้ว'); }); }
   };
   setTimeout(() => form.pw.focus(), 50);
 }
@@ -165,9 +174,10 @@ function startApp() {
 window.TRACE_APP = {
   esc, toast, copyText,
   timecmp: () => V.list('timecmp').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))),
-  addTimecmp(it) { V.put('timecmp', { id: newId('T'), label: str(it.label, 300), real: str(it.real, 40), cam: str(it.cam, 40), text: str(it.text, 3000), from: isMobile() ? 'mobile' : 'desktop' }); changed(); },
-  delTimecmp(id) { V.remove('timecmp', id); changed(); },
+  addTimecmp(it) { if (S.readOnly) throw Error('readonly'); V.put('timecmp', { id: newId('T'), label: str(it.label, 300), real: str(it.real, 40), cam: str(it.cam, 40), text: str(it.text, 3000), from: isMobile() ? 'mobile' : 'desktop' }); changed(); },
+  delTimecmp(id) { if (S.readOnly) throw Error('readonly'); V.remove('timecmp', id); changed(); },
   putTimecmp(it) { // เทียบเวลาหน้างาน (field.js) — เก็บครบทุกช่อง รายการเดิมยังอ่านได้ (label/real/cam/text)
+    if (S.readOnly) throw Error('readonly'); // เช็กก่อนใส่ ไม่งั้นรายการค้างในหน่วยความจำแล้วซ้ำตอนส่งใหม่
     const s = (k, n) => str(it[k], n), num = k => (Number.isFinite(+it[k]) ? +it[k] : 0);
     V.put('timecmp', { id: newId('T'), kind: 'field', label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
       inc: s('inc', 300), site: s('site', 200), srv: s('srv', 120), camName: s('cam', 120), map: s('map', 600), lat: s('lat', 20), lng: s('lng', 20),
@@ -246,7 +256,7 @@ function renderCreds(v, kind) {
       if (a === 'url') return openUrl(x.url);
       if (a === 'map') return openUrl(x.mapUrl);
       if (a === 'edit') return editItem(x.id, kind);
-      if (a === 'del') { if (!confirm(`ลบ "${x.name}" ? (ย้ายไปถังขยะ กู้คืนได้ที่ ⚙️ ตั้งค่า)`)) return; V.remove('creds', x.id); changed(); toast('ย้ายไปถังขยะแล้ว'); return renderCreds(v, kind); }
+      if (a === 'del') { if (!confirm(`ลบ "${x.name}" ? (ย้ายไปถังขยะ กู้คืนได้ที่ ⚙️ ตั้งค่า)`)) return; if (S.readOnly) throw Error('readonly'); V.remove('creds', x.id); changed(); toast('ย้ายไปถังขยะแล้ว'); return renderCreds(v, kind); }
     } catch (err) { toast(err.message === 'readonly' ? 'ออฟไลน์อยู่ แก้ไขไม่ได้' : 'ทำไม่สำเร็จ'); }
   };
 }
@@ -343,6 +353,7 @@ async function analyzeImport(files) {
   return out;
 }
 function applyImport(a) {
+  if (S.readOnly) throw Error('readonly');
   let n = 0;
   if (a.camPlan) {
     for (const x of a.camPlan) {
@@ -458,4 +469,6 @@ function renderSettings(v) {
 
 addEventListener('beforeunload', e => { if (S.dirty || S.saving) { flush(); e.preventDefault(); e.returnValue = ''; } });
 boot();
+// เปิดหน้าโปรแกรมได้ตอนไม่มีเน็ต (sw.js ดึงจากเน็ตก่อนเสมอ ใช้สำเนาเมื่อเน็ตไม่มา)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname))) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();

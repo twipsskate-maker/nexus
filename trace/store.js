@@ -54,11 +54,11 @@ async function gfetch(url, opt = {}) {
 }
 // อ่านเฉพาะ eTag (เช็กว่ามีเครื่องอื่นแก้ไหม)
 async function head() {
-  if (TEST) { const r = await fetch('/_test/vault?meta=1', { cache: 'no-store' }); if (r.status === 404) return null; return (await r.json()).etag; }
+  if (TEST) { const r = await fetch('/_test/vault?meta=1', { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).etag; }
   const r = await gfetch(GRAPH + enc(FILE) + '?$select=eTag,size'); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return (await r.json()).eTag;
 }
 async function load() {
-  if (TEST) { const r = await fetch('/_test/vault', { cache: 'no-store' }); if (r.status === 404) return null; return { text: await r.text(), etag: r.headers.get('etag') }; }
+  if (TEST) { const r = await fetch('/_test/vault', { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw err('net ' + r.status); return { text: await r.text(), etag: r.headers.get('etag') }; }
   const meta = await gfetch(GRAPH + enc(FILE)); if (meta.status === 404) return null; if (!meta.ok) throw err('net ' + meta.status);
   const j = await meta.json(); const url = j['@microsoft.graph.downloadUrl'] || j['@content.downloadUrl'];
   const r = url ? await fetch(url, { cache: 'no-store' }) : await gfetch(GRAPH + enc(FILE) + ':/content'); if (!r.ok) throw err('net ' + r.status);
