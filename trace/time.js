@@ -86,6 +86,7 @@ function render(v) {
    <label>รายการเวลาและหมายเหตุ<textarea id="lIn" rows="5">08:10 จุดกล้องที่ 1&#10;08:25 จุดกล้องที่ 2&#10;08:42 จุดกล้องที่ 3</textarea></label>
    <div class="res tl" id="lRes"></div><div class="row"><button type="button" data-c="lCopy">คัดลอก Timeline</button></div>
   </div></details>`;
+  if (window.TRACE_FIELD) window.TRACE_FIELD.mount(v); // การ์ดใหม่ "เทียบเวลาหน้างาน" (field.js) — การ์ดเดิมไม่เปลี่ยน
   update(); hist();
   clearInterval(st.clock); st.clock = setInterval(() => { const el = $('#tNow'); if (!el) return clearInterval(st.clock); el.textContent = fmtThai(new Date()); }, 1000);
   v.oninput = v.onchange = e => { if (e.target.id === 'pFile') return pickPhoto(e.target); update(); };
@@ -129,7 +130,7 @@ function update() {
 }
 function hist() {
   const h = A().timecmp(); $('#hCount').textContent = h.length;
-  $('#hList').innerHTML = h.length ? h.map(x => `<div class="hrow" data-hid="${esc(x.id)}"><span>${esc(x.text)}<br><small class="muted">${esc(x.from === 'mobile' ? '📱' : x.from === 'nexus' ? 'จาก NEXUS' : '💻')} ${esc(new Date(x.at || x.createdAt).toLocaleString('th-TH'))}</small></span><button type="button" data-h="copy">คัดลอก</button><button type="button" class="ghost" data-h="del">ลบ</button></div>`).join('') : '<p class="muted">ยังไม่มีรายการ</p>';
+  $('#hList').innerHTML = h.length ? h.map(x => `<div class="hrow" data-hid="${esc(x.id)}"><span>${esc(x.text)}<br><small class="muted">${esc(x.from === 'mobile' ? '📱' : x.from === 'nexus' ? 'จาก NEXUS' : '💻')} ${esc(new Date(x.at || x.createdAt).toLocaleString('th-TH'))}</small></span>${x.kind === 'field' && window.TRACE_FIELD ? '<button type="button" data-h="open">เปิด</button>' : ''}<button type="button" data-h="copy">คัดลอก</button><button type="button" class="ghost" data-h="del">ลบ</button></div>`).join('') : '<p class="muted">ยังไม่มีรายการ</p>';
 }
 async function pickPhoto(input) {
   const file = input.files && input.files[0]; if (!file) return;
@@ -163,6 +164,7 @@ async function onClick(e) {
     swShow(); return; }
   const h = e.target.closest('[data-h]'); if (h) { const id = h.closest('[data-hid]').dataset.hid; const x = app.timecmp().find(i => i.id === id); if (!x) return;
     if (h.dataset.h === 'copy') return app.copyText(x.text, 'ข้อความ');
+    if (h.dataset.h === 'open') return window.TRACE_FIELD.load(x);
     try { app.delTimecmp(id); hist(); } catch { app.toast('ออฟไลน์อยู่ แก้ไขไม่ได้'); } return; }
   const c = e.target.closest('[data-c]'); if (!c) return; const k = c.dataset.c;
   if (k === 'now') return app.copyText(`เวลาปัจจุบัน: ${fmtThai(new Date())}`, 'เวลา');
@@ -176,5 +178,5 @@ async function onClick(e) {
   const map = { cCopy: 'cRes', aCopy: 'aRes', fCopy: 'fRes', lCopy: 'lRes' };
   if (map[k]) return app.copyText($('#' + map[k]).innerText.trim(), '');
 }
-window.TRACE_TIME = { render, compareText, convertText };
+window.TRACE_TIME = { render, compareText, convertText, hist };
 })();

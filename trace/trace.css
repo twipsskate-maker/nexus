@@ -95,3 +95,19 @@ dialog::backdrop{background:rgba(11,29,58,.55)}
  .toast{bottom:84px}
 }
 @media print{.top,.tabs,.lock,.toast{display:none}}
+
+/* เทียบเวลาหน้างาน (field.js) */
+details.tcard.fw{border:2px solid var(--gold)}
+details.tcard.fw>summary{background:linear-gradient(90deg,var(--navy),var(--navy2));color:var(--gold2);border-radius:12px 12px 0 0}
+.fw-times{display:grid;grid-template-columns:1fr auto;gap:8px 8px;align-items:end}
+.fw-times input{font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.fw-cam{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column}
+.fw-cam video{flex:1;width:100%;min-height:0;object-fit:contain;background:#000}
+.fw-clock{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;background:rgba(11,29,58,.88);border:2px solid var(--gold);border-radius:12px;padding:8px 14px;color:#fff;display:grid;line-height:1.15}
+.fw-clock small{color:var(--gold2);font-size:13px}.fw-clock b{font-size:38px;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.fw-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 18px calc(14px + env(safe-area-inset-bottom));background:#000}
+.fw-bar button[data-x=close]{justify-self:start;background:transparent;color:#fff;border-color:#555}
+.fw-shutter{width:72px;height:72px;border-radius:50%;background:#fff;border:6px solid var(--gold);padding:0}
+.fw-shutter:active{transform:scale(.94)}.fw-boxwrap{position:relative;display:inline-block;max-width:100%;touch-action:none;user-select:none;cursor:crosshair;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.fw-boxwrap img{display:block;max-width:100%;max-height:60vh}
+.fw-box{position:absolute;border:3px solid #ff1a1a;box-shadow:0 0 0 1px rgba(0,0,0,.4);pointer-events:none}.fw-box.oval{border-radius:50%}

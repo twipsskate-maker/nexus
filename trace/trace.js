@@ -65,7 +65,9 @@ async function pull(force) { // ดึงของเครื่องอื่
 }
 function softRender() { // ไม่วาดใหม่ตอนกำลังพิมพ์/เปิดหน้าต่างแก้ไข
   const busy = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.matches('#q,#mq'));
-  if (busy) { S.pendingRender = true; return; } S.pendingRender = false; render();
+  if (busy) { S.pendingRender = true; return; } S.pendingRender = false;
+  if (S.tab === 'time' && $('#hList') && window.TRACE_TIME && window.TRACE_TIME.hist) return window.TRACE_TIME.hist(); // หน้าเทียบเวลา: อัปเดตแค่รายการ ไม่ล้างช่องที่กรอกค้างไว้
+  render();
 }
 setInterval(() => { if (document.visibilityState === 'visible') pull(false); }, ST.TEST ? 3000 : 20000);
 setInterval(() => { if (S.pendingRender && V.unlocked) softRender(); }, 1000); // ข้อมูลจากเครื่องอื่นเข้ามาตอนกำลังพิมพ์ → วาดใหม่เมื่อว่าง
@@ -164,7 +166,14 @@ window.TRACE_APP = {
   esc, toast, copyText,
   timecmp: () => V.list('timecmp').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))),
   addTimecmp(it) { V.put('timecmp', { id: newId('T'), label: str(it.label, 300), real: str(it.real, 40), cam: str(it.cam, 40), text: str(it.text, 3000), from: isMobile() ? 'mobile' : 'desktop' }); changed(); },
-  delTimecmp(id) { V.remove('timecmp', id); changed(); }
+  delTimecmp(id) { V.remove('timecmp', id); changed(); },
+  putTimecmp(it) { // เทียบเวลาหน้างาน (field.js) — เก็บครบทุกช่อง รายการเดิมยังอ่านได้ (label/real/cam/text)
+    const s = (k, n) => str(it[k], n), num = k => (Number.isFinite(+it[k]) ? +it[k] : 0);
+    V.put('timecmp', { id: newId('T'), kind: 'field', label: s('label', 300), real: s('realAt', 40), cam: s('camAt', 40), text: s('text', 3000), para: s('para', 3000),
+      inc: s('inc', 300), site: s('site', 200), srv: s('srv', 120), camName: s('cam', 120), map: s('map', 600), lat: s('lat', 20), lng: s('lng', 20),
+      offsetSec: num('offsetSec'), tolSec: num('tolSec'), found: s('found', 1500), foundCamAt: s('foundCamAt', 40), from: isMobile() ? 'mobile' : 'desktop' });
+    changed();
+  }
 };
 
 // ---------- แท็บ ----------
