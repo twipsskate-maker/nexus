@@ -1,5 +1,5 @@
 /* NEXUS เว็บออนไลน์ v2.2.2 — 🧰 เครื่องมือ
-   • รหัสกล้อง ตร.: ไฟล์เข้ารหัสแยก (cams.enc) — ต้องใส่รหัสเว็บซ้ำทุกครั้งก่อนเปิด, รหัสซ่อนจนกว่าจะกด, ปิดหน้าแล้วล้างออกจากหน่วยความจำ
+   • R29: รหัสกล้อง ตร. / เทียบเวลากล้อง ย้ายไป NEXUS TRACE แล้ว (หน้าแรกเหลือปุ่มลิงก์ไป TRACE) — โค้ดส่วนกล้องด้านล่างไม่มีปุ่มเรียกแล้ว
    • เทียบเวลากล้องด้วยภาพ: ถ่ายภาพจอกล้อง → เวลาจริงจากเวลาถ่าย → กรอกเวลาบนจอ → ข้อความรายงาน + ภาพกำกับเวลา (ทำในมือถือ ไม่ส่งไปไหน)
    • เช็กลิสต์บุคคล: ดูความคืบหน้าจากคอม */
 (()=>{'use strict';
@@ -58,8 +58,7 @@
   return `<div class="tl-head"><button type="button" class="back" data-tl="home">← เครื่องมือ</button><b>✅ เช็กลิสต์บุคคล</b></div><p class="muted">ความคืบหน้าการตรวจสอบรายบุคคล (แก้ได้ที่ NEXUS ในคอม) — กดชื่อเพื่อเปิดแฟ้ม</p>
    <div class="cl-people">${list.map(x=>`<button type="button" data-clopen="${esc(x.r.id)}"><b>${esc(x.r.s.name)}</b><span class="cl-bar"><i data-w="${Math.round(x.done/x.n*100)}"></i></span><em>${x.done}/${x.n}</em></button>`).join('')||'<p class="msg">ยังไม่มีเช็กลิสต์ (อัปเดตโปรแกรมในคอมก่อน)</p>'}</div>`;}
  function homeHtml(){const m=K().meta();return `<div class="tl-grid">
-  <button type="button" data-tl="cams"><span>🔐</span><b>รหัสกล้อง ตร.</b><small>ค้น สน./สภ. · คัดลอกอีเมล/รหัส · แผนที่กล้อง${m.cams?` · ${m.cams} สถานี`:''}</small></button>
-  <button type="button" data-tl="time"><span>📷</span><b>เทียบเวลากล้อง</b><small>ถ่ายภาพจอกล้อง กรอกเวลา ได้ข้อความรายงาน + ภาพกำกับเวลา</small></button>
+  <a class="tl-trace" href="https://twipsskate-maker.github.io/trace/" target="_blank" rel="noopener noreferrer"><span>🔍</span><b>TRACE</b><small>รหัสกล้อง ตร. · แผนที่กล้อง · เทียบเวลากล้อง (ย้ายไปโปรแกรมแยกแล้ว)</small></a>
   <button type="button" data-tl="cl"><span>✅</span><b>เช็กลิสต์บุคคล</b><small>ดูความคืบหน้าการตรวจสอบ 14 ข้อ</small></button></div>`;}
  function render(host){host=host||$('#results');if(!host)return;const h=page==='cams'?camsHtml():page==='time'?timeHtml():page==='cl'?clListHtml():homeHtml();host.innerHTML=`<li class="tools-li">${h}</li>`;try{K().bars(host)}catch{}if(page==='time')tUpdate();}
  function go(p){page=p;if(p!=='cams'){cams=null;shown.clear();}render();window.scrollTo(0,0);}
