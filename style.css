@@ -161,3 +161,19 @@ code{background:#eef3fa;padding:1px 6px;border-radius:6px}
 .cl-web li.st-found em{color:#178a4a}.cl-web li.st-none em{color:#c0262d}.cl-web li.st-todo em{color:#a77b1f}.cl-web li small{display:block;color:#61758a}
 /* R29: กล้อง/เทียบเวลาย้ายไป NEXUS TRACE */
 .tl-grid a.tl-trace{display:grid;grid-template-columns:44px 1fr;gap:2px 10px;text-align:left;align-items:center;background:#fffdf4;color:#10294B;border:1px solid #c9a227;border-radius:12px;padding:12px;text-decoration:none}
+/* R31: มือถือใช้ง่าย — ไม่มีหัวซ้ำ / ปุ่มรวมแถบล่างจอ / ปุ่มใหญ่กดง่าย */
+#card .v228-unit{display:none}
+#detail{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+#detail .actions{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0;display:flex;flex-wrap:nowrap;gap:6px;padding:8px 10px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #c9d7eb;box-shadow:0 -4px 14px rgba(16,41,75,.12)}
+#detail .actions button{flex:1 1 0;min-width:0;min-height:48px;margin:0;padding:0 6px;font-size:15px;font-weight:700;white-space:nowrap;border-radius:12px}
+#detail .actions .back{flex:0 0 auto;padding:0 12px}
+#detail .actions .line{color:#fff;border-color:transparent}
+#detail .actions [hidden]{display:none}
+@media (min-width:760px){#detail .actions{left:50%;transform:translateX(-50%);max-width:760px;border-radius:16px 16px 0 0}}
+#filters .chip{min-height:40px;padding:4px 14px}
+.kinds button{white-space:nowrap;min-height:46px}
+.kinds.three button{font-size:13.5px}
+.v213-card a[href^="tel:"]{display:inline-block;padding:9px 2px;margin:-6px 0;font-weight:700}
+.cl-web summary{min-height:44px;padding:6px 0}
+.refresh{min-height:36px;padding:2px 12px;margin-left:4px;background:#fff;color:#10294B;border:1px solid #c9d7eb;border-radius:999px;font:inherit;font-size:13.5px;font-weight:700}
+.files .file-row button{min-height:44px}.viewer-open{display:block;min-height:44px;line-height:44px;text-align:center}
