@@ -177,12 +177,10 @@
     <label>สถานะงาน<select name="work">${opt(M.work||DEFAULT_SHOW,e.work)}</select></label>
     <label data-end ${isEnd?'':'hidden'}>ผลเมื่อสิ้นสุด<select name="end">${opt(M.end||[],e.end||'')}</select></label>
     <label>เช็กหมาย<select name="wanted">${opt(M.wanted||[],e.wanted)}</select></label>
-    <label>วันที่ดำเนินการล่าสุด<input name="latestActionDate" value="${esc(e.latestActionDate||'')}" placeholder="วัน/เดือน/ปี เช่น 18/11/69"></label>
-    <label class="wide">ล่าสุดที่บันทึก<textarea name="latestAction" rows="2" placeholder="เช่น ลงพื้นที่ตรวจสอบ ไม่พบตัว">${esc(e.latestAction||'')}</textarea></label>
-    <label>จังหวัดที่คาดว่าอยู่<input name="expectedProvince" value="${esc(e.expectedProvince||'')}"></label>
-    <label class="wide">คาดว่าอยู่ / จุดที่น่าจะอยู่<textarea name="expectedAddress" rows="2">${esc(e.expectedAddress||'')}</textarea></label>
+    <label class="wide">การติดตามล่าสุด<textarea name="latestAction" rows="2" placeholder="เช่น ลงพื้นที่ตรวจสอบ ไม่พบตัว">${esc(e.latestAction||'')}</textarea></label>
+    <label>วันที่<input name="latestActionDate" value="${esc(e.latestActionDate||'')}" placeholder="เว้นว่าง = วันนี้" inputmode="numeric"></label>
     <div class="wide edit-actions"><button type="submit">💾 บันทึก</button><span id="editMsg" class="msg" aria-live="polite"></span></div>
-    <p class="wide hint">บันทึกแล้วเข้ารหัสเก็บใน OneDrive • NEXUS ในคอมจะรับไปบันทึกในแฟ้มเองตอนเปิดโปรแกรม</p>
+    <p class="wide hint">มือถือแก้ได้แค่สถานะกับการติดตาม — แก้อย่างอื่นที่ NEXUS ในคอม • คอมรับเข้าแฟ้มเองภายในไม่กี่นาที</p>
    </form></div>`;
  }
  function setEditOpen(on){const box=$('#edit');if(on){renderEdit();box.hidden=false;box.scrollIntoView({block:'start',behavior:'smooth'});}else{box.hidden=true;box.innerHTML='';}$('#editBtn').hidden=!!on;}
@@ -190,6 +188,8 @@
  async function saveEdit(form){
   const msg=$('#editMsg');const fd=new FormData(form);const e=current.e||{};const set={};
   for(const k of FIELDS){if(!fd.has(k))continue;const v=String(fd.get(k)||'').trim();if(k==='end'&&fd.get('work')!=='สิ้นสุด')continue;if(v!==String(e[k]||''))set[k]=v;}
+  // R31: เขียนการติดตามแต่ไม่ใส่วันที่ → ใส่วันนี้ (วว/ดด/ปป พ.ศ.)
+  if('latestAction' in set&&set.latestAction&&!String(fd.get('latestActionDate')||'').trim()){const d=new Date();set.latestActionDate=`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String((d.getFullYear()+543)%100).padStart(2,'0')}`;}
   if(!Object.keys(set).length){msg.textContent='ไม่มีอะไรเปลี่ยน';return;}
   const btn=form.querySelector('button[type=submit]');btn.disabled=true;msg.textContent='กำลังบันทึก…';
   try{const edit={v:1,id:current.id,at:new Date().toISOString(),base:current.s.updated||'',set};
@@ -248,13 +248,17 @@
  function prepCard(){if(current&&current.isTarget){const id=current.id;cardPrep=targetCard(current).then(f=>id===current?.id?f:null).catch(()=>null);return;}const f=cardFile();if(!f){cardPrep=Promise.resolve(null);return;}const id=current.id;cardPrep=fileBlob(f).then(b=>id===current?.id?withHead(b,`NEXUS ${current.s.name}.jpg`.replace(/[\\/:*?"<>|]/g,' ')):null).catch(()=>null);}
  async function open(id){
   current=index.records.find(r=>r.id===id);if(!current)return;show('detail');window.scrollTo(0,0);
-  $('#card').innerHTML='<div class="nx-web-head"><img src="emblem.jpg" alt=""><div><div class="sys">NEXUS · WARRANT &amp; TARGET INTELLIGENCE</div><b>บุคคลเป้าหมายตามหมายจับ</b><span>กก.สส.3 บก.สส.ภ.1 · ข้อมูลเพื่อการสืบสวนและติดตามตัว</span></div></div>'+current.html+clHtml(current.cl);bars($('#card'));
+  await renderDetail();setEditOpen(false);
+  history.pushState({id},'','#'+encodeURIComponent(id));
+ }
+ // R31: หัวหน้าเว็บมีชื่อหน่วยอยู่แล้ว — การ์ดไม่ต้องมีหัว NEXUS ซ้ำ (แถบตรากองในการ์ดซ่อนด้วย CSS เฉพาะเว็บ)
+ async function renderDetail(){
+  $('#card').innerHTML=current.html+clHtml(current.cl);bars($('#card'));
   const files=(current.files||[]).filter(f=>f.fileId!==CARD_FILE);
   $('#files').innerHTML=files.length?'<b class="files-title">📎 ไฟล์ในแฟ้ม</b>'+files.map(f=>{const i=current.files.indexOf(f);return `<div class="file-row"><span>${esc(f.label)}</span><button type="button" data-view="${i}">👁 ดูไฟล์</button><button type="button" class="ghost" data-dl="${i}">⬇️ ดาวน์โหลด</button></div>`;}).join(''):'<p class="msg">ไม่มีไฟล์แนบในแฟ้มนี้</p>';
   const box=document.querySelector('[data-v213-photo]');
   if(box){if(current.p){const img=new Image();img.alt='ภาพบุคคล';img.src=current.p;box.append(img);}else{const photo=files.find(f=>/^รูปบุคคล/.test(f.label)&&/^image\//.test(f.type));if(photo){try{const img=new Image();img.alt='ภาพบุคคล';img.src=await fileUrl(photo);box.append(img);}catch{box.textContent='👤';}}else box.textContent='👤';}}
-  setEditOpen(false);$('#pendNote').textContent='⏳ มีการแก้ไขจากเว็บ รอ NEXUS ในคอมรับเข้าแฟ้ม';renderPend();prepCard();
-  history.pushState({id},'','#'+encodeURIComponent(id));
+  $('#pendNote').textContent='⏳ มีการแก้ไขจากเว็บ รอ NEXUS ในคอมรับเข้าแฟ้ม';renderPend();prepCard();
  }
  // v2.2.1: หน้าเป้าหมายค้น (แบบเดียวกับหน้าหมายจับ) — ประเภท • ชื่อ ที่อยู่ ภาพ • รายละเอียด • ข้อกฎหมาย • จุดระวังชุดค้น
  function targetText(r){const L=[`🎯 เป้าหมายค้น — ${r.type||''}`,`ชื่อเป้า: ${r.title}`];if(r.address)L.push(`ที่อยู่: ${r.address}`);if(r.person)L.push(`บุคคล: ${r.person}`);if(r.mapUrl)L.push(`แผนที่: ${r.mapUrl}`);
@@ -323,8 +327,27 @@
  $('#shareSheet').addEventListener('click',e=>{if(e.target.id==='shareSheet')closeSheet();});
  $('#copy').addEventListener('click',async()=>{if(!current)return;let ok=false;try{await navigator.clipboard.writeText(current.text);ok=true}catch{}
   if(!ok){const ta=document.createElement('textarea');ta.value=current.text;ta.className='offscreen';document.body.append(ta);ta.select();try{ok=document.execCommand('copy')}catch{}ta.remove();}
-  $('#copy').textContent=ok?'คัดลอกแล้ว ✓':'คัดลอกไม่ได้';setTimeout(()=>$('#copy').textContent='คัดลอกข้อความ',1800);});
- function afterOpen(){show('search');renderFilters();$('#q').value=SS.get('nx-q')||'';search();}
+  $('#copy').textContent=ok?'คัดลอกแล้ว ✓':'คัดลอกไม่ได้';setTimeout(()=>$('#copy').textContent='คัดลอก',1800);});
+ function afterOpen(){show('search');renderFilters();$('#q').value=SS.get('nx-q')||'';search();lastLoad=Date.now();}
+
+ // ---------- R31: ข้อมูลสดเหมือนเครื่องเดียวกับคอม ----------
+ // กลับมาเปิดหน้าเว็บ (สลับแอป/ปลดล็อกจอ) หรือเปิดค้างไว้ทุก 5 นาที → ดึงข้อมูลล่าสุดเงียบ ๆ ไม่ต้องกดรีเฟรช
+ let lastLoad=0,refreshing=null;
+ async function refresh(manual){
+  if(!dek||!index||refreshing)return refreshing;if(!manual&&Date.now()-lastLoad<60000)return;
+  const btn=$('#refresh');if(btn&&manual){btn.disabled=true;btn.textContent='กำลังอัปเดต…';}
+  refreshing=(async()=>{const oldAt=index.at;try{
+    await loadIndex();lastLoad=Date.now();thumbUrl.clear();
+    if(!$('#search').hidden){const y=window.scrollY;renderFilters();search();window.scrollTo(0,y);}
+    else if(!$('#detail').hidden&&current&&!current.isTarget&&$('#edit').hidden){const r=index.records.find(x=>String(x.id)===String(current.id));if(r){const changed=r.html!==current.html||JSON.stringify(r.cl||null)!==JSON.stringify(current.cl||null)||(r.pend||0)!==(current.pend||0);current=r;if(changed){const y=window.scrollY;await renderDetail();window.scrollTo(0,y);}}}
+    if(manual&&btn)btn.textContent=index.at!==oldAt?'✓ อัปเดตแล้ว':'✓ ล่าสุดแล้ว';
+   }catch(err){if(manual&&btn)btn.textContent=err.status===401?'ต้องเข้าสู่ระบบใหม่':'อัปเดตไม่ได้';}
+   finally{refreshing=null;if(btn&&manual)setTimeout(()=>{btn.disabled=false;btn.textContent='🔄 อัปเดต';},1500);}})();
+  return refreshing;}
+ $('#refresh').addEventListener('click',()=>refresh(true));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false);});
+ window.addEventListener('focus',()=>refresh(false));
+ setInterval(()=>{if(!document.hidden)refresh(false);},5*60*1000);
 
  async function boot(){
   if(!local&&!C.clientId){show('setup');return;}
