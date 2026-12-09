@@ -191,7 +191,8 @@
   if('latestAction' in set&&set.latestAction&&!String(fd.get('latestActionDate')||'').trim()){const d=new Date();set.latestActionDate=`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String((d.getFullYear()+543)%100).padStart(2,'0')}`;}
   if(!Object.keys(set).length){msg.textContent='ไม่มีอะไรเปลี่ยน';return;}
   const btn=form.querySelector('button[type=submit]');btn.disabled=true;msg.textContent='กำลังบันทึก…';
-  try{const edit={v:1,id:current.id,at:new Date().toISOString(),base:current.s.updated||'',set};
+  try{const old={};for(const k of Object.keys(set))old[k]=String(e[k]||''); // R34: ค่าที่เห็นตอนกดแก้ — คอมใช้กันแก้ทับกัน
+   const edit={v:1,id:current.id,at:new Date().toISOString(),base:current.s.updated||'',set,old};
    const name=`${Date.now()}-${b64u(crypto.getRandomValues(new Uint8Array(6))).replace(/[^\w]/g,'x')}.enc`;
    await putInbox(name,await aesSeal(dek,new TextEncoder().encode(JSON.stringify(edit))));
    overlay(current,set,true);setEditOpen(false);renderPend();$('#pendNote').textContent='✓ บันทึกการแก้ไขแล้ว • ⏳ รอ NEXUS ในคอมรับเข้าแฟ้ม';
@@ -252,7 +253,7 @@
  }
  // R31: หัวหน้าเว็บมีชื่อหน่วยอยู่แล้ว — การ์ดไม่ต้องมีหัว NEXUS ซ้ำ (แถบตรากองในการ์ดซ่อนด้วย CSS เฉพาะเว็บ)
  async function renderDetail(){
-  $('#card').innerHTML=current.html+clHtml(current.cl);bars($('#card'));
+  $('#card').innerHTML=(current.s&&current.s.cf?'<p class="cf-web">⚠️ การแก้จากมือถือบางช่องชนกับที่แก้ในคอม — รอเลือกที่ NEXUS ในคอม (หน้าหมายจับ)</p>':'')+current.html+clHtml(current.cl);bars($('#card'));
   const files=(current.files||[]).filter(f=>f.fileId!==CARD_FILE);
   $('#files').innerHTML=files.length?'<b class="files-title">📎 ไฟล์ในแฟ้ม</b>'+files.map(f=>{const i=current.files.indexOf(f);return `<div class="file-row"><span>${esc(f.label)}</span><button type="button" data-view="${i}">👁 ดูไฟล์</button><button type="button" class="ghost" data-dl="${i}">⬇️ ดาวน์โหลด</button></div>`;}).join(''):'<p class="msg">ไม่มีไฟล์แนบในแฟ้มนี้</p>';
   const box=document.querySelector('[data-v213-photo]');
