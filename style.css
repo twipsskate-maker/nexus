@@ -182,3 +182,5 @@ code{background:#eef3fa;padding:1px 6px;border-radius:6px}
 .kinds.three a.kind-trace{font-size:13.5px}
 .kinds.three{grid-template-columns:minmax(0,1.1fr) minmax(0,1.25fr) minmax(0,.9fr)}.kinds.three>*{min-width:0;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 @media(max-width:400px){.kinds.three button,.kinds.three a.kind-trace{font-size:12.5px}.kinds.three b{margin-left:3px}}
+/* R34: แก้ชนกัน */
+.cf-web{margin:0 0 10px;padding:10px 12px;border:2px solid #d4a017;background:#fffbea;border-radius:12px;color:#7a5a00;font-weight:700}
