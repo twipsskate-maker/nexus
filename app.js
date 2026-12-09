@@ -120,15 +120,15 @@
  // ---------- UI ----------
  let statusFilter=SS.get('nx-filter')||'เป้าหมาย';
  // v2.2.1: สลับ หมายจับ / เป้าหมายค้น
- let kind=['targets','tools'].includes(SS.get('nx-kind'))?SS.get('nx-kind'):'warrants',typeFilter=SS.get('nx-tfilter')||'';
+ let kind=['targets'].includes(SS.get('nx-kind'))?SS.get('nx-kind'):'warrants',typeFilter=SS.get('nx-tfilter')||'';
  const targets=()=>(index&&Array.isArray(index.targets)?index.targets:[]);
- // v2.2.2: แท็บ 🧰 เครื่องมือ (tools.js) — แสดงเสมอ
- function renderKinds(){const box=$('#kinds');if(!box)return;const n=targets().length;const hasTools=!!window.NEXUS_TOOLS;box.hidden=!n&&!hasTools;if(!n&&kind==='targets')kind='warrants';if(!hasTools&&kind==='tools')kind='warrants';
-  box.classList.toggle('three',!!n&&hasTools);
-  box.innerHTML=`<button type="button" class="${kind==='warrants'?'on':''}" data-kind="warrants">👤 หมายจับ <b>${index.records.length}</b></button>${n?`<button type="button" class="${kind==='targets'?'on':''}" data-kind="targets">🎯 เป้าหมายค้น <b>${n}</b></button>`:''}${hasTools?`<button type="button" class="${kind==='tools'?'on':''}" data-kind="tools">🧰 เครื่องมือ</button>`:''}`;
-  $('#searchForm').hidden=kind==='tools';
+ // R32: ตัดแท็บ 🧰 เครื่องมือ (โต้สั่ง 9 ธ.ค. 69) → ปุ่ม TRACE ↗ เปิดเว็บ TRACE แท็บใหม่ (เช็กลิสต์ดูในแฟ้มแต่ละคน)
+ function renderKinds(){const box=$('#kinds');if(!box)return;const n=targets().length;box.hidden=false;if(!n&&kind==='targets')kind='warrants';
+  box.classList.toggle('three',!!n);
+  box.innerHTML=`<button type="button" class="${kind==='warrants'?'on':''}" data-kind="warrants">👤 หมายจับ <b>${index.records.length}</b></button>${n?`<button type="button" class="${kind==='targets'?'on':''}" data-kind="targets">🎯 เป้าหมายค้น <b>${n}</b></button>`:''}<a class="kind-trace" href="https://twipsskate-maker.github.io/trace/" target="_blank" rel="noopener noreferrer">🔍 TRACE ↗</a>`;
+  $('#searchForm').hidden=false;
   $('#q').placeholder=kind==='targets'?'ค้นชื่อเป้า / ที่อยู่ / บุคคล / ร้าน':'ค้นชื่อ / เลขบัตร / เลขหมาย / เบอร์';}
- function renderFilters(){renderKinds();if(kind==='tools'){$('#filters').innerHTML='';return;}if(kind==='targets'){const counts={};for(const r of targets())counts[r.type]=(counts[r.type]||0)+1;const types=Object.keys(counts);if(typeFilter&&!types.includes(typeFilter))typeFilter='';
+ function renderFilters(){renderKinds();if(kind==='targets'){const counts={};for(const r of targets())counts[r.type]=(counts[r.type]||0)+1;const types=Object.keys(counts);if(typeFilter&&!types.includes(typeFilter))typeFilter='';
    $('#filters').innerHTML=['',...types].map(x=>`<button type="button" class="chip ${x===typeFilter?'on':''}" data-tfilter="${esc(x)}">${x?esc((targets().find(r=>r.type===x)||{}).icon||'')+' '+esc(x)+' '+counts[x]:'ทุกประเภท '+targets().length}</button>`).join('');return;}
   const counts={};for(const r of index.records)counts[r.s.status]=(counts[r.s.status]||0)+1;const sh=showList();if(statusFilter!=='ทั้งหมด'&&!sh.includes(statusFilter))statusFilter=sh[0];
   $('#filters').innerHTML=[...sh,'ทั้งหมด'].map(s=>`<button type="button" class="chip ${s===statusFilter?'on':''}" data-filter="${esc(s)}">${esc(s)} ${s==='ทั้งหมด'?index.records.length:(counts[s]||0)}</button>`).join('');}
@@ -142,7 +142,6 @@
    <span class="r-lines">${r.address?`<span>🏠 ${esc(r.address)}</span>`:''}${r.person?`<span>👤 ${esc(r.person)}</span>`:''}</span></span></button></li>`).join('');
  }
  function search(){
-  if(kind==='tools'){$('#searchMsg').textContent='';try{window.NEXUS_TOOLS.render($('#results'));}catch{}return;}
   if(kind==='targets')return searchTargets();
   const q=$('#q').value.trim().toLowerCase(),qd=q.replace(/\D/g,'');SS.set('nx-q',$('#q').value);
   let list=index.records;if(statusFilter!=='ทั้งหมด'&&!q)list=list.filter(r=>r.s.status===statusFilter);
@@ -202,7 +201,7 @@
  // v2.2.2: เช็กลิสต์บุคคล (จากคอม) — ดูอย่างเดียว
  const CL_ST={found:['✅','ตรวจแล้วพบ'],none:['⛔','ตรวจแล้วไม่พบ'],todo:['⏳','ยังไม่ตรวจ']};
  function clHtml(cl){if(!Array.isArray(cl)||!cl.length)return '';const done=cl.filter(x=>x[1]!=='todo').length;
-  return `<details class="cl-web"><summary>✅ เช็กลิสต์ตรวจสอบ <b>${done}/${cl.length}</b><span class="cl-bar"><i data-w="${Math.round(done/cl.length*100)}"></i></span></summary><ol>${cl.map(([l,s,n])=>`<li class="st-${esc(s)}"><span>${esc(l)}</span><em>${(CL_ST[s]||CL_ST.todo).join(' ')}</em>${n?`<small>${esc(n)}</small>`:''}</li>`).join('')}</ol><p class="hint">แก้เช็กลิสต์ได้ที่ NEXUS ในคอม (เครื่องมือ → เช็กลิสต์บุคคล)</p></details>`;}
+  return `<details class="cl-web"><summary>✅ เช็กลิสต์ตรวจสอบ <b>${done}/${cl.length}</b><span class="cl-bar"><i data-w="${Math.round(done/cl.length*100)}"></i></span></summary><ol>${cl.map(([l,s,n])=>`<li class="st-${esc(s)}"><span>${esc(l)}</span><em>${(CL_ST[s]||CL_ST.todo).join(' ')}</em>${n?`<small>${esc(n)}</small>`:''}</li>`).join('')}</ol><p class="hint">แก้เช็กลิสต์ได้ที่ NEXUS ในคอม (⚙️ ตั้งค่า → เช็กลิสต์บุคคล)</p></details>`;}
  // CSP ห้าม style="" ในหน้า — ตั้งความกว้างแถบผ่านสคริปต์
  const bars=root=>(root||document).querySelectorAll('[data-w]').forEach(i=>{i.style.width=Math.max(0,Math.min(100,+i.dataset.w||0))+'%';});
  const cardFile=()=>(current&&current.files||[]).find(f=>f.fileId===CARD_FILE);
