@@ -40,15 +40,15 @@
   <form id="searchForm" class="searchbox"><input id="q" type="search" placeholder="ค้นชื่อ / เลขบัตร / เลขหมาย / เบอร์" autocomplete="off"><button type="submit">ค้นหา</button></form>
   <div id="kinds" class="kinds" hidden></div>
   <div id="filters" class="chips"></div>
-  <p class="msg"><span id="searchMsg" aria-live="polite"></span> <small id="stamp" class="stamp"></small></p>
+  <p class="msg"><span id="searchMsg" aria-live="polite"></span> <small id="stamp" class="stamp"></small> <button id="refresh" type="button" class="refresh">🔄 อัปเดต</button></p>
   <ul id="results" class="results"></ul>
  </section>
  <section id="detail" class="panel" hidden>
-  <button id="back" type="button" class="back">← กลับ</button>
   <div class="actions">
-   <button id="lineShare" type="button" class="line">ส่งต่อ LINE</button>
-   <button id="copy" type="button">คัดลอกข้อความ</button>
-   <button id="editBtn" type="button" class="edit-btn">✏️ แก้ไข</button>
+   <button id="back" type="button" class="back">← กลับ</button>
+   <button id="lineShare" type="button" class="line">ส่ง LINE</button>
+   <button id="copy" type="button">คัดลอก</button>
+   <button id="editBtn" type="button" class="edit-btn">✏️ แก้</button>
   </div>
   <p id="pendNote" class="pend-note" hidden></p>
   <div id="edit" hidden></div>
