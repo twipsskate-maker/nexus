@@ -1,51 +1,10 @@
 <!doctype html>
-<html lang="th">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.sharepoint.com https://*.livefilestore.com https://*.files.1drv.com https://*.microsoftpersonalcontent.com; object-src 'none'; base-uri 'none'; form-action 'self'">
-<meta name="theme-color" content="#0b1d3a">
-<meta name="referrer" content="no-referrer">
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>NEXUS TRACE by TOTO</title>
-<link rel="icon" href="assets/icon-192.png">
-<link rel="apple-touch-icon" href="assets/icon-192.png">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="trace.css">
-</head>
-<body>
-<header class="top">
-  <div class="brand"><img src="assets/icon-192.png" alt=""><div><b>NEXUS TRACE</b><small>by TOTO · เครื่องมือสืบสวน</small></div></div>
-  <div class="top-right"><span class="sync" id="sync"></span><span class="dev" id="devBadge"></span><button type="button" class="lockbtn" id="lockBtn" title="ล็อกโปรแกรม">🔒 ล็อก</button></div>
-</header>
-<nav class="tabs" id="tabs">
-  <button type="button" data-tab="home" class="on"><i>🏠</i><span>หน้าหลัก</span></button>
-  <button type="button" data-tab="cams"><i>🔐</i><span>กล้อง ตร.</span></button>
-  <button type="button" data-tab="time"><i>⏱️</i><span>เทียบเวลา</span></button>
-  <button type="button" data-tab="speed"><i>🚗</i><span>ความเร็ว</span></button>
-  <button type="button" data-tab="settings"><i>⚙️</i><span>ตั้งค่า</span></button>
-</nav>
-<main id="view"></main>
-
-<section class="lock" id="lock">
-  <div class="lock-card">
-    <img src="assets/icon-192.png" alt="" class="lock-logo">
-    <h1>NEXUS TRACE</h1>
-    <p class="muted">by TOTO · เครื่องมือสืบสวน</p>
-    <div id="lockBody"><p class="muted">กำลังเปิด…</p></div>
-  </div>
-</section>
-
-<dialog id="dlg"><form method="dialog" id="dlgForm"><div id="dlgBody"></div></form></dialog>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="config.js"></script>
-<script src="vault.js"></script>
-<script src="store.js"></script>
-<script src="device.js"></script>
-<script src="xlsx.js"></script><script src="points.js"></script>
-<script src="field.js"></script>
-<script src="time.js"></script>
-<script src="speed.js"></script>
-<script src="trace.js"></script>
-</body>
-</html>
+<meta http-equiv="refresh" content="0; url=/trace/">
+<title>TRACE ย้ายที่อยู่แล้ว</title>
+<style>body{font-family:system-ui,sans-serif;background:#0b1d3a;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}a{color:#f5c542;font-size:1.2em}</style>
+</head><body><div><h2>TRACE ย้ายไปที่อยู่ใหม่แล้ว</h2><p>กำลังพาไปหน้าใหม่…</p><p><a href="/trace/">twipsskate-maker.github.io/trace/</a></p><p style="opacity:.7;font-size:.9em">ข้อมูลเดิมอยู่ครบ ใช้รหัสผ่านเดิมได้<br>ถ้าเพิ่มไว้ที่หน้าจอหลักของโทรศัพท์ ให้ลบไอคอนเดิมแล้วเพิ่มใหม่จากหน้าใหม่</p></div>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>{if(new URL(r.scope).pathname.startsWith('/nexus/trace/'))r.unregister()}));location.replace('/trace/'+location.hash);</script>
+</body></html>
