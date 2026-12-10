@@ -209,3 +209,12 @@ code{background:#eef3fa;padding:1px 6px;border-radius:6px}
 .pk-offer .ghost{background:#fff;color:var(--navy);border:1px solid #c9d7eb}
 .rep-host{cursor:zoom-in}.rep-host.big{overflow-x:auto;cursor:zoom-out}
 .rep-hint{margin:0 0 8px;text-align:center}
+/* R38: เป้าหมายค้นเต็ม — สถานะ โฟลเดอร์หมายค้น Timeline */
+.tg-st{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.tg-st small{color:#61758a}
+.tg-sw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px;font-size:14px}.tg-sw b{word-break:break-word}.tg-sw small{color:#61758a}
+.tg-docs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.tg-sec .tg-ev{list-style:none;padding:0;gap:8px}
+.tg-ev li{border:1px solid #d7e2f1;border-left:4px solid #38bdf8;border-radius:10px;padding:8px 10px;background:#f8fbff}
+.tg-ev li.pend{border-left-color:#f59e0b;background:#fffaf0}
+.tg-ev li div{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.tg-ev li div span{color:#61758a;font-size:13px}.tg-ev li em{color:#b45309;font-style:normal;font-size:13px}
+.tg-ev li p{margin:4px 0 0;white-space:pre-wrap;word-break:break-word}.tg-ev li small{display:block;color:#61758a;margin-top:2px}
