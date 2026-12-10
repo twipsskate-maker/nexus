@@ -32,11 +32,15 @@
   <div class="hero"><img src="emblem.jpg" alt="ตรา บก.สส.ภ.1"><div><b>กก.สส.3 บก.สส.ภ.1</b><span>ข้อมูลเพื่อการสืบสวนและติดตามตัว • ใช้ในราชการเท่านั้น</span></div></div>
   <h1>ใส่รหัสเว็บ</h1>
   <p class="muted">ขั้นที่ 2: รหัสเว็บที่ตั้งไว้ในคอม (⚙️ ตั้งค่า → 🌐 เว็บออนไลน์)</p>
+  <button id="pkBtn" type="button" class="wide pk-btn" hidden>🔓 เปิดด้วย Face ID / สแกนนิ้ว / รหัสเครื่อง</button>
+  <p id="pkOr" class="muted pk-or" hidden>หรือใส่รหัสเว็บ</p>
   <form id="unlockForm"><input id="pw" type="password" autocomplete="current-password" placeholder="รหัสเว็บ" required><button type="submit">เปิด</button></form>
   <p id="unlockMsg" class="msg" aria-live="polite"></p>
+  <button id="pkForget" type="button" class="link" hidden>ปิดการเปิดด้วย Face ID ในเครื่องนี้</button>
   <button id="signout" type="button" class="link">ออกจากบัญชี Microsoft</button>
  </section>
  <section id="search" class="panel" hidden>
+  <div id="pkOffer" class="pk-offer" hidden><b>🔐 ครั้งต่อไปเปิดด้วย Face ID / สแกนนิ้ว / รหัสเครื่อง?</b><span>ไม่ต้องพิมพ์รหัสเว็บทุกครั้ง • จำเฉพาะมือถือเครื่องนี้</span><div><button id="pkOn" type="button">เปิดใช้</button><button id="pkSkip" type="button" class="ghost">ไม่ต้อง</button></div><p id="pkMsg" class="msg" aria-live="polite"></p></div>
   <form id="searchForm" class="searchbox"><input id="q" type="search" placeholder="ค้นชื่อ / เลขบัตร / เลขหมาย / เบอร์" autocomplete="off"><button type="submit">ค้นหา</button></form>
   <div id="kinds" class="kinds" hidden></div>
   <div id="filters" class="chips"></div>
@@ -66,7 +70,10 @@
   </div>
  </div>
  <section id="viewer" class="viewer" hidden>
-  <div class="viewer-bar"><button id="viewerBack" type="button" class="back">← กลับ</button><b id="viewerTitle"></b><a id="viewerDl" class="dl" href="#" download>⬇️ ดาวน์โหลด</a></div>
+  <div class="viewer-bar"><button id="viewerBack" type="button" class="back">← กลับ</button><b id="viewerTitle"></b><a id="viewerDl" class="dl" href="#" download>⬇️ ดาวน์โหลด</a><button id="viewerPrint" type="button" class="dl" hidden>🖨️ PDF</button></div>
+  <div id="repTabs" class="rep-tabs" hidden><button type="button" data-rep="a4">📄 แบบ A4</button><button type="button" data-rep="poster">🎖️ แบบนำเสนอ</button></div>
+  <p id="repHint" class="hint rep-hint" hidden>แตะที่สรุปเพื่อขยาย / ย่อ • กด 🖨️ PDF เพื่อบันทึกเป็นไฟล์ (1 แผ่น A4)</p>
+  <div id="repHost" class="rep-host" hidden></div>
   <div id="viewerBody" class="viewer-body"></div>
   <a id="viewerOpen" class="viewer-open" href="#" target="_blank" rel="noopener">เปิดเต็มจอ (ถ้าดูไม่ครบหน้า)</a>
  </section>
