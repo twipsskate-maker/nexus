@@ -184,3 +184,11 @@ code{background:#eef3fa;padding:1px 6px;border-radius:6px}
 @media(max-width:400px){.kinds.three button,.kinds.three a.kind-trace{font-size:12.5px}.kinds.three b{margin-left:3px}}
 /* R34: แก้ชนกัน */
 .cf-web{margin:0 0 10px;padding:10px 12px;border:2px solid #d4a017;background:#fffbea;border-radius:12px;color:#7a5a00;font-weight:700}
+/* R36: แก้เพิ่มจากมือถือ (เบอร์ รูป เช็กลิสต์) */
+.edit-sub{border:1px solid #d9e2ee;border-radius:12px;padding:10px 12px;margin:0;display:grid;gap:8px;background:#f8fbff}
+.edit-sub legend,.edit-sub summary{font-weight:700;color:var(--navy);padding:0 4px;cursor:pointer}
+.edit-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr);gap:8px}
+.edit-sub img[data-photo-prev]{max-width:100%;max-height:220px;border-radius:10px;object-fit:contain;background:#eef3fa}
+.edit-cl{display:grid;gap:6px;margin-top:8px}.edit-cl label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;font-size:14px}
+@media(max-width:400px){.edit-row,.edit-cl label{grid-template-columns:1fr}}
+.edit-sub summary{min-height:44px;display:flex;align-items:center;gap:6px}
