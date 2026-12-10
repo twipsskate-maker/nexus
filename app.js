@@ -8,7 +8,7 @@
  const $=s=>document.querySelector(s);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const SEC=['setup','signin','unlock','search','detail','viewer'];
- const show=id=>{for(const s of SEC)$('#'+s).hidden=s!==id;if(id!=='viewer'){$('#viewerBody').innerHTML='';}$('#lock').hidden=!['search','detail','viewer'].includes(id);closeSheet();};
+ const show=id=>{for(const s of SEC)$('#'+s).hidden=s!==id;if(id!=='viewer'){$('#viewerBody').innerHTML='';repClear();}$('#lock').hidden=!['search','detail','viewer'].includes(id);if(id==='unlock')pkUi();closeSheet();};
  const REDIRECT=location.origin+location.pathname;
  const local=(()=>{const p=new URLSearchParams(location.search).get('local');return p&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?p.replace(/\/?$/,'/'):'';})(); // โหมดทดสอบในเครื่องเท่านั้น
  const SS={get:k=>{try{return sessionStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch{}},del:k=>{try{sessionStorage.removeItem(k)}catch{}}};
@@ -20,6 +20,7 @@
  const GRAPH='https://graph.microsoft.com/v1.0/me/drive/root:/';
  const DEFAULT_SHOW=['เป้าหมาย','กำลังติดตาม','สิ้นสุด'];
  const CARD_FILE='nexus-card-v218';
+ const REPORT_FILE='nexus-report-v237'; // R37: สรุปแฟ้ม A4 / แบบนำเสนอ (สร้างในคอมด้วยโค้ดเดียวกับหน้าสรุปเต็ม)
 
  // ---------- Microsoft login (PKCE) ----------
  async function login(){
@@ -96,7 +97,7 @@
   index.meta=index.meta||{};const sh=showList();index.records=(index.records||[]).filter(r=>sh.includes(r.s&&r.s.status));
   $('#stamp').textContent='ข้อมูล ณ '+new Date(index.at).toLocaleString('th-TH',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
   try{await loadPending();}catch{}}
- async function restoreDek(){const s=SS.get('nx-dek');if(!s)return false;try{dek=await importDek(b64d(s));return true}catch{return false}}
+ async function restoreDek(){if(SS.get('nx-dek-k')&&pkGet()&&pkGet().mode==='key'){try{const k=await pkIdb('get');if(k){dek=k;return true;}}catch{}}const s=SS.get('nx-dek');if(!s)return false;try{dek=await importDek(b64d(s));return true}catch{return false}}
  const fileCache=new Map();
  async function fileBlob(f){const bytes=await aesOpen(dek,await getFile('f/'+f.fid+'.enc'));return new Blob([bytes],{type:f.type||'application/octet-stream'});}
  async function fileUrl(f){if(fileCache.has(f.fid))return fileCache.get(f.fid);const u=URL.createObjectURL(await fileBlob(f));fileCache.set(f.fid,u);return u;}
@@ -280,8 +281,9 @@
  // R31: หัวหน้าเว็บมีชื่อหน่วยอยู่แล้ว — การ์ดไม่ต้องมีหัว NEXUS ซ้ำ (แถบตรากองในการ์ดซ่อนด้วย CSS เฉพาะเว็บ)
  async function renderDetail(){
   $('#card').innerHTML=(current.s&&current.s.cf?'<p class="cf-web">⚠️ การแก้จากมือถือบางช่องชนกับที่แก้ในคอม — รอเลือกที่ NEXUS ในคอม (หน้าหมายจับ)</p>':'')+current.html+clHtml(current.cl);bars($('#card'));
-  const files=(current.files||[]).filter(f=>f.fileId!==CARD_FILE);
-  $('#files').innerHTML=files.length?'<b class="files-title">📎 ไฟล์ในแฟ้ม</b>'+files.map(f=>{const i=current.files.indexOf(f);return `<div class="file-row"><span>${esc(f.label)}</span><button type="button" data-view="${i}">👁 ดูไฟล์</button><button type="button" class="ghost" data-dl="${i}">⬇️ ดาวน์โหลด</button></div>`;}).join(''):'<p class="msg">ไม่มีไฟล์แนบในแฟ้มนี้</p>';
+  const files=(current.files||[]).filter(f=>f.fileId!==CARD_FILE&&f.fileId!==REPORT_FILE);
+  const rep=(current.files||[]).some(f=>f.fileId===REPORT_FILE)?'<div class="rep-bar"><b>📑 สรุปแฟ้ม (แบบเดียวกับในคอม)</b><button type="button" data-rep-open="a4">📄 แบบ A4</button><button type="button" data-rep-open="poster">🎖️ แบบนำเสนอ</button></div>':'';
+  $('#files').innerHTML=rep+(files.length?'<b class="files-title">📎 ไฟล์ในแฟ้ม</b>'+files.map(f=>{const i=current.files.indexOf(f);return `<div class="file-row"><span>${esc(f.label)}</span><button type="button" data-view="${i}">👁 ดูไฟล์</button><button type="button" class="ghost" data-dl="${i}">⬇️ ดาวน์โหลด</button></div>`;}).join(''):'<p class="msg">ไม่มีไฟล์แนบในแฟ้มนี้</p>');
   const box=document.querySelector('[data-v213-photo]');
   if(box){if(current.p){const img=new Image();img.alt='ภาพบุคคล';img.src=current.p;box.append(img);}else{const photo=files.find(f=>/^รูปบุคคล/.test(f.label)&&/^image\//.test(f.type));if(photo){try{const img=new Image();img.alt='ภาพบุคคล';img.src=await fileUrl(photo);box.append(img);}catch{box.textContent='👤';}}else box.textContent='👤';}}
   $('#pendNote').textContent='⏳ มีการแก้ไขจากเว็บ รอ NEXUS ในคอมรับเข้าแฟ้ม';renderPend();prepCard();
@@ -307,7 +309,7 @@
  async function viewFile(i,download){const f=current.files[i];const btn=document.querySelector(download?`[data-dl="${i}"]`:`[data-view="${i}"]`);const old=btn?btn.textContent:'';if(btn){btn.textContent='กำลังโหลด…';btn.disabled=true;}
   try{const u=await fileUrl(f);const name=`${f.label}${/pdf/.test(f.type)?'.pdf':/png/.test(f.type)?'.png':/jpe?g/.test(f.type)?'.jpg':''}`;
    if(download){const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();return;}
-   $('#viewerTitle').textContent=f.label;$('#viewerDl').href=u;$('#viewerDl').download=name;$('#viewerOpen').href=u;
+   repClear();$('#viewerTitle').textContent=f.label;$('#viewerDl').href=u;$('#viewerDl').download=name;$('#viewerOpen').href=u;
    $('#viewerBody').innerHTML=/^image\//.test(f.type)?`<img src="${u}" alt="${esc(f.label)}">`:`<iframe src="${u}" title="${esc(f.label)}"></iframe>`;
    $('#detail').hidden=true;$('#viewer').hidden=false;window.scrollTo(0,0);history.pushState({viewer:1},'',location.hash+'-v');
   }catch{alert('เปิดไฟล์ไม่สำเร็จ (ไฟล์อาจยังซิงก์ไม่เสร็จ)');}finally{if(btn){btn.textContent=old;btn.disabled=false;}}}
@@ -324,13 +326,85 @@
   const file=await cardPrep;if(!file)return;
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:current.s.name});closeSheet();return;}catch(err){if(err&&err.name==='AbortError')return;}}
   // แชร์ไฟล์ไม่ได้ (เช่น คอม) → เปิดภาพให้กดค้าง/บันทึก
-  const u=URL.createObjectURL(file);$('#viewerTitle').textContent='ภาพเป้า';$('#viewerDl').href=u;$('#viewerDl').download=file.name;$('#viewerOpen').href=u;
+  const u=URL.createObjectURL(file);repClear();$('#viewerTitle').textContent='ภาพเป้า';$('#viewerDl').href=u;$('#viewerDl').download=file.name;$('#viewerOpen').href=u;
   $('#viewerBody').innerHTML=`<img src="${u}" alt="ภาพเป้า">`;closeSheet();$('#detail').hidden=true;$('#viewer').hidden=false;window.scrollTo(0,0);history.pushState({viewer:1},'',location.hash+'-v');
  }
 
+ // ---------- R37 (แผนเว็บขั้น 3): สรุปแฟ้ม A4 / แบบนำเสนอ + บันทึก PDF ----------
+ // HTML+CSS สร้างในคอมด้วยโค้ดเดียวกับ "มุมมองสรุปเต็ม" • วางใน shadow DOM ไม่ปนกับหน้าเว็บ • CSP: ใช้ CSSStyleSheet ไม่ใช้ <style>
+ const PAGE_W=1123,PAGE_H=794;let rep=null,repMode='a4',repSheet=null,printSheet=null,repBig=false;
+ function repClear(){const h=$('#repHost');if(h){h.hidden=true;if(h.shadowRoot)h.shadowRoot.innerHTML='';}const tb=$('#repTabs');if(tb)tb.hidden=true;const hi=$('#repHint');if(hi)hi.hidden=true;const p=$('#viewerPrint');if(p)p.hidden=true;
+  const d=$('#viewerDl'),o=$('#viewerOpen'),b=$('#viewerBody');if(d)d.hidden=false;if(o)o.hidden=false;if(b)b.hidden=false;rep=null;}
+ function repFit(z){const h=$('#repHost'),root=h&&h.shadowRoot;const fit=root&&root.querySelector('.fit');if(!fit)return;const f0=Math.min(1,(h.clientWidth||360)/PAGE_W);fit.style.zoom=String(z!=null?z:(repBig&&f0<0.7?0.75:f0));h.classList.toggle('big',z==null&&repBig&&f0<0.7);}
+ function repRender(){const h=$('#repHost');const root=h.shadowRoot||h.attachShadow({mode:'open'});if(!repSheet)repSheet=new CSSStyleSheet();
+  repSheet.replaceSync(String(rep.css||'')+`.nx-report{max-width:none!important;width:${PAGE_W}px!important;margin:0!important}.fit{width:${PAGE_W}px}`);root.adoptedStyleSheets=[repSheet];
+  root.innerHTML=`<div class="fit">${repMode==='poster'?rep.poster:rep.a4}</div>`;
+  document.querySelectorAll('#repTabs [data-rep]').forEach(b=>b.classList.toggle('on',b.dataset.rep===repMode));
+  $('#viewerTitle').textContent=(repMode==='poster'?'แบบนำเสนอ · ':'สรุป A4 · ')+(current&&current.s?current.s.name:'');repFit();requestAnimationFrame(()=>repFit());}
+ async function openReport(mode){const f=(current&&current.files||[]).find(x=>x.fileId===REPORT_FILE);if(!f)return;const btn=document.querySelector(`[data-rep-open="${mode}"]`);const old=btn?btn.textContent:'';if(btn){btn.textContent='กำลังโหลด…';btn.disabled=true;}
+  try{const bytes=await aesOpen(dek,await getFile('f/'+f.fid+'.enc'));const data=JSON.parse(new TextDecoder().decode(bytes));
+   $('#viewerBody').innerHTML='';$('#viewerBody').hidden=true;$('#viewerDl').hidden=true;$('#viewerOpen').hidden=true;repBig=false;$('#repTabs').hidden=false;$('#repHint').hidden=false;$('#viewerPrint').hidden=false;$('#repHost').hidden=false;
+   $('#detail').hidden=true;$('#viewer').hidden=false;rep=data;repMode=mode==='poster'?'poster':'a4';window.scrollTo(0,0);repRender();history.pushState({viewer:1},'',location.hash+'-r');}
+  catch{alert('เปิดสรุปแฟ้มไม่สำเร็จ (ไฟล์อาจยังซิงก์ไม่เสร็จ)');}finally{if(btn){btn.textContent=old;btn.disabled=false;}}}
+ // พิมพ์ / บันทึก PDF: A4 แนวนอน ย่อให้พอดี 1 แผ่น (แบบเดียวกับในคอม) — มือถือเลือก "บันทึกเป็น PDF" ในหน้าพิมพ์
+ function repPrint(){const root=$('#repHost').shadowRoot;const el=root&&root.querySelector('.nx-report');if(!el)return;
+  if(!printSheet){printSheet=new CSSStyleSheet();printSheet.replaceSync(`@page{size:A4 landscape;margin:4mm}@media print{html,body{background:#fff!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}body>*:not(main),main>*:not(#viewer),#viewer>*:not(#repHost){display:none!important}main,#viewer{margin:0!important;padding:0!important;max-width:none!important;border:0!important;box-shadow:none!important;background:#fff!important}#repHost{display:block!important;width:${PAGE_W}px!important;border:0!important;border-radius:0!important;overflow:visible!important}}`);}
+  if(!document.adoptedStyleSheets.includes(printSheet))document.adoptedStyleSheets=[...document.adoptedStyleSheets,printSheet];
+  repFit(1);const z=Math.min(1,(PAGE_H-34)/el.scrollHeight,(PAGE_W-30)/el.scrollWidth);repFit(Math.floor(z*1000)/1000);
+  const done=()=>{window.removeEventListener('afterprint',done);repFit();};window.addEventListener('afterprint',done);setTimeout(()=>{try{window.print()}catch{}},60);}
+ // แตะที่สรุป = ขยายอ่านง่าย (เลื่อนซ้าย-ขวาได้) / แตะอีกครั้ง = ย่อพอดีจอ
+ $('#repHost').addEventListener('click',()=>{if(!rep)return;repBig=!repBig;repFit();});
+ $('#repTabs').addEventListener('click',e=>{const b=e.target.closest('[data-rep]');if(!b||!rep)return;repMode=b.dataset.rep;repRender();});
+ $('#viewerPrint').addEventListener('click',repPrint);
+ window.addEventListener('resize',()=>{if(rep&&!$('#repHost').hidden)repFit();});
+
+ // ---------- R37: จำเครื่องนี้ — เปิดด้วย Face ID / สแกนนิ้ว / รหัสเครื่อง (WebAuthn) ----------
+ // แบบหลัก (PRF): กุญแจข้อมูลถูกห่อด้วยค่าลับที่ได้จาก Face ID ของเครื่องนี้เท่านั้น — ไม่มีรหัสเว็บเก็บในเครื่อง
+ // เครื่องที่ไม่รองรับ PRF: เก็บกุญแจแบบดึงออกไม่ได้ (non-extractable) ใน IndexedDB และต้องผ่าน Face ID/รหัสเครื่องก่อนใช้ทุกครั้ง
+ // ยังต้องล็อกอิน Microsoft อยู่เหมือนเดิม • เปลี่ยนรหัสเว็บในคอม = ต้องใส่รหัสใหม่ 1 ครั้ง
+ const PK='nx-pk',PK_SKIP='nx-pk-skip';let pkPending=null;
+ const pkGet=()=>{try{const o=JSON.parse(LS.get(PK)||'null');return o&&o.v===1&&o.cred?o:null}catch{return null}};
+ const pkHostOk=()=>!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext&&!/^[\d.]+$|^\[/.test(location.hostname));
+ async function pkAvail(){if(!pkHostOk())return false;try{return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch{return false}}
+ const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+ async function pkWrapKey(prf){const base=await crypto.subtle.importKey('raw',prf,'HKDF',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode('nexus-web-pk-v1'),info:new TextEncoder().encode('dek-wrap')},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+ async function pkAssert(credId,salt){const pk={challenge:rnd(32),allowCredentials:[{type:'public-key',id:credId}],userVerification:'required',timeout:60000};if(salt)pk.extensions={prf:{eval:{first:salt}}};
+  const a=await navigator.credentials.get({publicKey:pk});if(!a)throw Error('cancel');const x=a.getClientExtensionResults?a.getClientExtensionResults():{};
+  return x&&x.prf&&x.prf.results&&x.prf.results.first?new Uint8Array(x.prf.results.first):null;}
+ function pkDb(){return new Promise((ok,no)=>{const q=indexedDB.open('nexus-web-pk',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});}
+ async function pkIdb(op,val){const db=await pkDb();try{return await new Promise((ok,no)=>{const tx=db.transaction('k',op==='get'?'readonly':'readwrite');const st=tx.objectStore('k');const q=op==='get'?st.get('dek'):op==='del'?st.delete('dek'):st.put(val,'dek');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});}finally{db.close();}}
+ async function pkEnable(){const raw=SS.get('nx-dek');if(!raw)throw Error('locked');const dekRaw=b64d(raw);let credId,salt,prf=null;
+  if(pkPending){({credId,salt}=pkPending);}else{salt=rnd(32);
+   const c=await navigator.credentials.create({publicKey:{rp:{name:'NEXUS'},user:{id:rnd(16),name:'nexus-web',displayName:'NEXUS เว็บ'},challenge:rnd(32),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,attestation:'none',extensions:{prf:{eval:{first:salt}}}}});
+   if(!c)throw Error('cancel');credId=new Uint8Array(c.rawId);const x=c.getClientExtensionResults?c.getClientExtensionResults():{};
+   if(x.prf&&x.prf.results&&x.prf.results.first)prf=new Uint8Array(x.prf.results.first);else if(!(x.prf&&x.prf.enabled))salt=null;}
+  if(salt&&!prf){try{prf=await pkAssert(credId,salt);}catch(err){pkPending={credId,salt};throw Object.assign(Error('again'),{again:true});}if(!prf)salt=null;}
+  pkPending=null;
+  if(prf){const k=await pkWrapKey(prf);LS.set(PK,JSON.stringify({v:1,mode:'prf',cred:b64e(credId),salt:b64e(salt),blob:b64e(await aesSeal(k,dekRaw))}));}
+  else{await pkIdb('put',await importDek(dekRaw));LS.set(PK,JSON.stringify({v:1,mode:'key',cred:b64e(credId)}));}
+  LS.del(PK_SKIP);}
+ async function pkUnlock(){const s=pkGet();if(!s)throw Error('none');const cred=b64d(s.cred);
+  if(s.mode==='prf'){const prf=await pkAssert(cred,b64d(s.salt));if(!prf)throw Error('prf');const raw=await aesOpen(await pkWrapKey(prf),b64d(s.blob));dek=await importDek(raw);SS.set('nx-dek',b64e(raw));}
+  else{await pkAssert(cred,null);const k=await pkIdb('get');if(!k)throw Error('nokey');dek=k;SS.set('nx-dek-k','1');}}
+ async function pkForget(){LS.del(PK);pkPending=null;try{await pkIdb('del')}catch{}}
+ function pkUi(){const has=!!pkGet();for(const id of ['pkBtn','pkOr','pkForget']){const el=$('#'+id);if(el)el.hidden=!has;}}
+ async function pkOfferShow(){const o=$('#pkOffer');if(!o)return;o.hidden=true;if(pkGet()||LS.get(PK_SKIP)||!SS.get('nx-dek'))return;if(await pkAvail()){$('#pkMsg').textContent='';$('#pkOn').textContent='เปิดใช้';o.hidden=false;}}
+ $('#pkBtn').addEventListener('click',async()=>{const m=$('#unlockMsg'),b=$('#pkBtn');b.disabled=true;m.textContent='กำลังตรวจ Face ID / รหัสเครื่อง…';
+  try{await pkUnlock();}catch(err){b.disabled=false;m.textContent=err&&err.name==='NotAllowedError'?'ยกเลิก หรือหมดเวลา — กดใหม่ หรือใส่รหัสเว็บ':(err&&(err.name==='OperationError'||err.message==='nokey'||err.message==='prf'))?'ใช้ Face ID ไม่ได้ในเครื่องนี้แล้ว — ใส่รหัสเว็บ 1 ครั้ง แล้วเปิดใช้ใหม่':'เปิดไม่สำเร็จ: '+(err&&err.message);if(err&&(err.name==='OperationError'||err.message==='nokey'||err.message==='prf')){await pkForget();pkUi();}return;}
+  try{await loadIndex();m.textContent='';b.disabled=false;afterOpen();}
+  catch(err){b.disabled=false;dek=null;SS.del('nx-dek');SS.del('nx-dek-k');if(err.name==='OperationError'){await pkForget();pkUi();m.textContent='รหัสเว็บถูกเปลี่ยนในคอม — ใส่รหัสใหม่ 1 ครั้ง แล้วเปิดใช้ Face ID อีกครั้ง';}else{m.textContent=err.status===401?'ต้องเข้าสู่ระบบ Microsoft ใหม่':'เปิดไม่สำเร็จ: '+err.message;if(err.status===401)show('signin');}}});
+ $('#pkForget').addEventListener('click',async()=>{await pkForget();pkUi();$('#unlockMsg').textContent='ปิดการเปิดด้วย Face ID ในเครื่องนี้แล้ว';});
+ $('#pkOn').addEventListener('click',async()=>{const m=$('#pkMsg'),b=$('#pkOn');b.disabled=true;m.textContent='ทำตามที่มือถือขึ้น (Face ID / สแกนนิ้ว / รหัสเครื่อง)…';
+  try{await pkEnable();$('#pkOffer').hidden=true;$('#searchMsg').textContent='🔐 เปิดใช้แล้ว — ครั้งต่อไปกด "เปิดด้วย Face ID" ได้เลย';}
+  catch(err){if(err&&err.again){m.textContent='แตะ "ยืนยันอีกครั้ง" เพื่อจบการตั้งค่า';b.textContent='ยืนยันอีกครั้ง';}else{pkPending=null;m.textContent=err&&err.name==='NotAllowedError'?'ยกเลิกแล้ว — กด "เปิดใช้" ใหม่ได้':err&&err.name==='InvalidStateError'?'เครื่องนี้ตั้งไว้แล้ว — กด "ไม่ต้อง" แล้วลองใหม่ภายหลัง':'ตั้งค่าไม่สำเร็จ: '+(err&&err.message);}}
+  finally{b.disabled=false;}});
+ $('#pkSkip').addEventListener('click',()=>{LS.set(PK_SKIP,'1');pkPending=null;$('#pkOffer').hidden=true;});
+
  $('#msLogin').addEventListener('click',login);
- $('#signout').addEventListener('click',()=>{for(const k of ['nx-at','nx-exp','nx-dek'])SS.del(k);LS.del('nx-rt');location.assign(`${AUTH}/logout?post_logout_redirect_uri=${encodeURIComponent(REDIRECT)}`);});
- $('#lock').addEventListener('click',()=>{SS.del('nx-dek');dek=null;index=null;for(const u of fileCache.values())URL.revokeObjectURL(u);fileCache.clear();show('unlock');});
+ $('#signout').addEventListener('click',()=>{for(const k of ['nx-at','nx-exp','nx-dek','nx-dek-k'])SS.del(k);LS.del('nx-rt');LS.del(PK);try{indexedDB.deleteDatabase('nexus-web-pk')}catch{}location.assign(`${AUTH}/logout?post_logout_redirect_uri=${encodeURIComponent(REDIRECT)}`);});
+ $('#lock').addEventListener('click',()=>{SS.del('nx-dek');SS.del('nx-dek-k');dek=null;index=null;for(const u of fileCache.values())URL.revokeObjectURL(u);fileCache.clear();show('unlock');});
  $('#unlockForm').addEventListener('submit',async e=>{e.preventDefault();const m=$('#unlockMsg');m.textContent='กำลังถอดรหัส…';
   try{await unlock($('#pw').value);$('#pw').value='';await loadIndex();m.textContent='';afterOpen();}
   catch(err){$('#pw').value='';m.textContent=err.status===401?'ต้องเข้าสู่ระบบ Microsoft ใหม่':err.status===404?'ยังไม่พบข้อมูลใน OneDrive — ตั้งรหัสเว็บในคอมก่อน':err.name==='OperationError'?'รหัสไม่ถูกต้อง (ตรวจว่าพิมพ์ภาษาอังกฤษ/ตัวเลขตรงกับที่ตั้งในคอม)':'เปิดไม่สำเร็จ: '+err.message;if(err.status===401)show('signin');}});
@@ -338,7 +412,7 @@
  $('#filters').addEventListener('click',e=>{const tb=e.target.closest('[data-tfilter]');if(tb){typeFilter=tb.dataset.tfilter;SS.set('nx-tfilter',typeFilter);$('#q').value='';renderFilters();search();return;}const b=e.target.closest('[data-filter]');if(!b)return;statusFilter=b.dataset.filter;SS.set('nx-filter',statusFilter);$('#q').value='';renderFilters();search();});
  $('#kinds')?.addEventListener('click',e=>{const b=e.target.closest('[data-kind]');if(!b)return;kind=b.dataset.kind;SS.set('nx-kind',kind);$('#q').value='';renderFilters();search();});
  $('#results').addEventListener('click',e=>{const t=e.target.closest('button[data-tid]');if(t)return openTarget(t.dataset.tid);const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id);});
- $('#files').addEventListener('click',e=>{const v=e.target.closest('[data-view]');if(v)return viewFile(+v.dataset.view,false);const d=e.target.closest('[data-dl]');if(d)return viewFile(+d.dataset.dl,true);});
+ $('#files').addEventListener('click',e=>{const rp=e.target.closest('[data-rep-open]');if(rp)return openReport(rp.dataset.repOpen);const v=e.target.closest('[data-view]');if(v)return viewFile(+v.dataset.view,false);const d=e.target.closest('[data-dl]');if(d)return viewFile(+d.dataset.dl,true);});
  $('#edit').addEventListener('submit',e=>{if(e.target.id==='editForm'){e.preventDefault();saveEdit(e.target);}});
  $('#edit').addEventListener('change',e=>{if(e.target.name==='work'){const l=$('#edit [data-end]');if(l)l.hidden=e.target.value!=='สิ้นสุด';}
   if(e.target.name==='photo'){const img=$('#edit [data-photo-prev]');const f=e.target.files&&e.target.files[0];if(img){if(img.src)URL.revokeObjectURL(img.src);if(f){img.src=URL.createObjectURL(f);img.hidden=false;}else{img.removeAttribute('src');img.hidden=true;}}}});
@@ -346,7 +420,7 @@
  $('#editBtn').addEventListener('click',()=>setEditOpen(true));
  $('#back').addEventListener('click',()=>history.back());
  $('#viewerBack').addEventListener('click',()=>history.back());
- window.addEventListener('popstate',()=>{closeSheet();if(!$('#viewer').hidden){$('#viewer').hidden=true;$('#viewerBody').innerHTML='';$('#detail').hidden=false;return;}if(!location.hash&&index){show('search');search();}});
+ window.addEventListener('popstate',()=>{closeSheet();if(!$('#viewer').hidden){$('#viewer').hidden=true;$('#viewerBody').innerHTML='';repClear();$('#detail').hidden=false;return;}if(!location.hash&&index){show('search');search();}});
  $('#lineShare').addEventListener('click',()=>openSheet());
  $('#shareText').addEventListener('click',()=>{if(!current)return;closeSheet();window.open('https://line.me/R/share?text='+encodeURIComponent(current.text),'_blank','noopener');});
  $('#shareImage').addEventListener('click',()=>shareImage());
@@ -355,7 +429,7 @@
  $('#copy').addEventListener('click',async()=>{if(!current)return;let ok=false;try{await navigator.clipboard.writeText(current.text);ok=true}catch{}
   if(!ok){const ta=document.createElement('textarea');ta.value=current.text;ta.className='offscreen';document.body.append(ta);ta.select();try{ok=document.execCommand('copy')}catch{}ta.remove();}
   $('#copy').textContent=ok?'คัดลอกแล้ว ✓':'คัดลอกไม่ได้';setTimeout(()=>$('#copy').textContent='คัดลอก',1800);});
- function afterOpen(){show('search');renderFilters();$('#q').value=SS.get('nx-q')||'';search();lastLoad=Date.now();}
+ function afterOpen(){show('search');renderFilters();$('#q').value=SS.get('nx-q')||'';search();lastLoad=Date.now();pkOfferShow();}
 
  // ---------- R31: ข้อมูลสดเหมือนเครื่องเดียวกับคอม ----------
  // กลับมาเปิดหน้าเว็บ (สลับแอป/ปลดล็อกจอ) หรือเปิดค้างไว้ทุก 5 นาที → ดึงข้อมูลล่าสุดเงียบ ๆ ไม่ต้องกดรีเฟรช
