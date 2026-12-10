@@ -112,11 +112,22 @@
   if('latestAction' in set)r.s.tracking=set.latestAction;if('latestActionDate' in set)r.s.trackingDate=set.latestActionDate;
   if(pending)r.pend=(r.pend||0)+1;
  }
+ // R38: เป้าหมายค้น — ค่าที่มือถือส่งไปแล้ว แสดงทันที (ติดป้ายรอเข้าคอม)
+ const TG_FIELDS=['status','latestNote','watch'];
+ const tgMode=s=>s==='ค้นแล้ว'?'หมายค้นที่ทำเสร็จแล้ว':s==='ยุติเป้า'?'สิ้นสุด':'เป้าหมายสืบสวน';
+ function overlayT(r,set,extra){
+  r.e={...(r.e||{})};for(const k of TG_FIELDS)if(k in set)r.e[k]=set[k];
+  if(set.status){r.status=set.status;r.mode=tgMode(set.status);}if('latestNote' in set)r.latest=set.latestNote;
+  if('watch' in set){const n=+r.wn>=0?+r.wn:(r.watch||[]).length;r.watch=(r.watch||[]).slice(0,n).concat(String(set.watch||'').split(/\n+/).map(x=>x.trim()).filter(Boolean));}
+  const a=extra&&extra.addEvidence;if(a&&a.text)r.ev=[{d:a.date||'',ty:a.type||'',s:[a.source,'(มือถือ)'].filter(Boolean).join(' '),x:a.text,pend:true},...(r.ev||[])];
+  r.pend=(r.pend||0)+1;}
  async function loadPending(){
   if(!index||!dek)return;const items=await listInbox();const list=[];
   for(const it of items){try{const e=JSON.parse(new TextDecoder().decode(await aesOpen(dek,it.bytes)));if(e&&e.v===1&&e.id&&e.set)list.push(e);}catch{}}
   list.sort((a,b)=>String(a.at).localeCompare(String(b.at)));
-  for(const e of list){const r=index.records.find(x=>String(x.id)===String(e.id));if(r&&String(e.at)>String(index.at))overlay(r,e.set,true,e);}
+  for(const e of list){if(String(e.at)<=String(index.at))continue;
+   if(e.tg){const t=targets().find(x=>String(x.id)===String(e.id));if(t)overlayT(t,e.set,e);continue;}
+   const r=index.records.find(x=>String(x.id)===String(e.id));if(r)overlay(r,e.set,true,e);}
  }
 
  // ---------- UI ----------
@@ -140,7 +151,7 @@
   list=list.slice().sort((a,b)=>String(a.mode).localeCompare(String(b.mode))||String(b.updated).localeCompare(String(a.updated)));
   $('#searchMsg').textContent=list.length?`พบ ${list.length} เป้า`:'ไม่พบ';
   $('#results').innerHTML=list.slice(0,120).map(r=>`<li><button type="button" data-tid="${esc(r.id)}">${r.p?`<img class="thumb" src="${esc(r.p)}" alt="">`:`<span class="thumb none">${esc(r.icon||'🎯')}</span>`}<span class="r-body"><span class="r-top"><b>${esc(r.title)}</b></span>
-   <span class="chips"><span class="chip st">${esc(r.icon||'')} ${esc(r.type||'ยังไม่ระบุประเภท')}</span><span class="chip ${r.mode==='หมายค้นที่ทำเสร็จแล้ว'?'yes':''}">${esc(r.status||r.mode)}</span>${r.hasProduct?'<span class="chip">📦 มีภาพสินค้า</span>':''}</span>
+   <span class="chips"><span class="chip st">${esc(r.icon||'')} ${esc(r.type||'ยังไม่ระบุประเภท')}</span><span class="chip ${r.mode==='หมายค้นที่ทำเสร็จแล้ว'?'yes':''}">${esc(r.status||r.mode)}</span>${r.hasProduct?'<span class="chip">📦 มีภาพสินค้า</span>':''}${r.pend?'<span class="chip pend">⏳ รอเข้าคอม</span>':''}</span>
    <span class="r-lines">${r.address?`<span>🏠 ${esc(r.address)}</span>`:''}${r.person?`<span>👤 ${esc(r.person)}</span>`:''}</span></span></button></li>`).join('');
  }
  function search(){
@@ -170,8 +181,42 @@
  let current=null;
  const opt=(list,val)=>{const l=list.slice();if(val&&!l.includes(val))l.unshift(val);return l.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('');};
  const CL_OPT=[['found','✅ ตรวจแล้วพบ'],['none','⛔ ตรวจแล้วไม่พบ'],['todo','⏳ ยังไม่ตรวจ']];
+ // R38: ฟอร์มอัปเดตเป้าหมายค้น — สถานะ • ผลล่าสุด • เพิ่ม Timeline • จุดระวัง • เพิ่มรูป
+ function renderTargetEdit(box){const M=index.meta||{};const e=current.e||{};
+  const st=(M.tStatus&&M.tStatus.length?M.tStatus:[e.status||'ข้อมูลเบื้องต้น']);const evt=(M.evTypes&&M.evTypes.length?M.evTypes:['ลงพื้นที่','อื่น ๆ']);
+  const roles=(current.roles&&current.roles.length?current.roles:[['target','🎯 ภาพเป้าหมาย / สถานที่'],['other','🗂️ ภาพ / เอกสารอื่น ๆ']]);
+  box.innerHTML=`<div class="edit"><div class="edit-head"><b>✏️ อัปเดตความคืบหน้าเป้า</b><button type="button" class="ghost" data-edit-close>ปิด</button></div>
+   <form id="editForm" class="edit-grid" data-tg>
+    <label>สถานะเป้า<select name="status">${opt(st,e.status)}</select></label>
+    <label class="wide">ผล / ข้อมูลล่าสุด<textarea name="latestNote" rows="3" placeholder="เช่น ตรวจสถานที่แล้ว พบรถขนส่งเข้าออก">${esc(e.latestNote||'')}</textarea></label>
+    <fieldset class="wide edit-sub"><legend>🧾 เพิ่ม Timeline การสืบสวน</legend><div class="edit-row"><input name="evDate" placeholder="วันที่ (เว้นว่าง = วันนี้)" inputmode="numeric"><select name="evType">${evt.map(x=>`<option ${x==='ลงพื้นที่'?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input name="evSource" maxlength="200" placeholder="แหล่งที่มา (เช่น ลงพื้นที่เอง / สายข่าว)"><textarea name="evText" rows="2" maxlength="2000" placeholder="รายละเอียด / ผลตรวจ"></textarea></fieldset>
+    <label class="wide">จุดระวังเพิ่มเติมของเป้านี้<textarea name="watch" rows="2" placeholder="เช่น สุนัข ทางหนี กล้องหน้าบ้าน">${esc(e.watch||'')}</textarea></label>
+    <fieldset class="wide edit-sub"><legend>📷 เพิ่มรูป</legend><input type="file" name="photo" accept="image/*"><img data-photo-prev hidden alt="ตัวอย่างรูป"><div class="edit-row"><select name="photoRole">${roles.map(([k,l])=>`<option value="${esc(k)}" ${k==='target'?'selected':''}>${esc(l)}</option>`).join('')}</select><input name="photoNote" maxlength="200" placeholder="คำอธิบายรูป"></div></fieldset>
+    <div class="wide edit-actions"><button type="submit">💾 บันทึก</button><span id="editMsg" class="msg" aria-live="polite"></span></div>
+    <p class="wide hint">Timeline และรูปเพิ่มเข้าแฟ้มเป้าอย่างเดียว ไม่ลบของเดิม • ถ้าในคอมแก้ช่องเดียวกันไปก่อน คอมจะไม่ทับ แต่จดค่าจากมือถือไว้ใน Timeline • คอมรับเข้าแฟ้มเองภายในไม่กี่นาที (ตอนคอมเปิดอยู่)</p>
+   </form></div>`;}
+ const todayTh=()=>{const d=new Date();return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String((d.getFullYear()+543)%100).padStart(2,'0')}`;};
+ async function sendEdit(edit){const name=`${Date.now()}-${b64u(crypto.getRandomValues(new Uint8Array(6))).replace(/[^\w]/g,'x')}.enc`;await putInbox(name,await aesSeal(dek,new TextEncoder().encode(JSON.stringify(edit))));}
+ async function saveTargetEdit(form){
+  const msg=$('#editMsg');const fd=new FormData(form);const e=current.e||{};const set={};
+  for(const k of TG_FIELDS){if(!fd.has(k))continue;const v=String(fd.get(k)||'').trim();if(v!==String(e[k]||''))set[k]=v;}
+  const extra={};const evText=String(fd.get('evText')||'').trim();
+  if(evText)extra.addEvidence={date:String(fd.get('evDate')||'').trim()||todayTh(),type:String(fd.get('evType')||'อื่น ๆ'),source:String(fd.get('evSource')||'').trim(),text:evText};
+  else if(String(fd.get('evSource')||'').trim()||String(fd.get('evDate')||'').trim()){msg.textContent='ใส่รายละเอียด Timeline ก่อน';return;}
+  const btn=form.querySelector('button[type=submit]');const file=form.querySelector('input[name=photo]')?.files?.[0];
+  if(file){btn.disabled=true;msg.textContent='กำลังย่อรูป…';try{extra.addPhoto={...await shrink(file),role:String(fd.get('photoRole')||'target'),note:String(fd.get('photoNote')||'').trim()};}catch{btn.disabled=false;msg.textContent='อ่านรูปไม่ได้ ลองรูปอื่น';return;}}
+  if(!Object.keys(set).length&&!extra.addEvidence&&!extra.addPhoto){btn.disabled=false;msg.textContent='ไม่มีอะไรเปลี่ยน';return;}
+  btn.disabled=true;msg.textContent='กำลังบันทึก…';
+  try{const old={};for(const k of Object.keys(set))old[k]=String(e[k]||'');
+   await sendEdit({v:1,tg:1,id:current.id,at:new Date().toISOString(),base:current.updated||'',set,old,...extra});
+   const r=targets().find(x=>x.id===current.id);if(r)overlayT(r,set,extra);overlayT(current,set,extra);setEditOpen(false);renderTarget();
+   const adds=[extra.addEvidence?'Timeline':'',extra.addPhoto?'รูป':''].filter(Boolean).join(' + ');
+   $('#pendNote').textContent='✓ บันทึกการอัปเดตเป้าแล้ว'+(adds?` (เพิ่ม${adds})`:'')+' • ⏳ รอ NEXUS ในคอมรับเข้าแฟ้ม';
+  }catch(err){msg.textContent=err.status===401?'ต้องเข้าสู่ระบบ Microsoft ใหม่เพื่ออนุญาตการแก้ไข':'บันทึกไม่สำเร็จ: '+err.message;if(err.status===401){LS.del('nx-scope');setTimeout(()=>{if(confirm('ต้องเข้าสู่ระบบ Microsoft ใหม่ 1 ครั้งเพื่ออนุญาตการแก้ไข — ไปเลยไหม?'))login();},50);}}
+  finally{btn.disabled=false;}}
  function renderEdit(){
   const box=$('#edit');if(!current){box.innerHTML='';return;}
+  if(current.isTarget)return renderTargetEdit(box);
   const M=index.meta||{};if(!M.edit){box.innerHTML='<p class="msg">แก้จากเว็บได้หลังอัปเดตโปรแกรม NEXUS ในคอมเป็นรุ่นล่าสุด</p>';return;}
   const e=current.e||{};const isEnd=e.work==='สิ้นสุด';const v2=(+M.edit||0)>=2;
   const cl=v2&&Array.isArray(current.cl)?current.cl.filter(x=>Array.isArray(x)&&x[3]):[];
@@ -202,6 +247,7 @@
   let q=0.82,blob=null;for(let i=0;i<4;i++){blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&blob.size<=1.2*1024*1024)break;q-=0.15;}
   if(!blob)throw Error('encode');return {name:String(file.name||'รูป').replace(/\.[^.]+$/,'').slice(0,60)+'.jpg',type:'image/jpeg',b64:b64e(new Uint8Array(await blob.arrayBuffer()))};}
  async function saveEdit(form){
+  if(current&&current.isTarget)return saveTargetEdit(form);
   const msg=$('#editMsg');const fd=new FormData(form);const e=current.e||{};const set={};
   for(const k of FIELDS){if(!fd.has(k))continue;const v=String(fd.get(k)||'').trim();if(k==='end'&&fd.get('work')!=='สิ้นสุด')continue;if(v!==String(e[k]||''))set[k]=v;}
   // R31: เขียนการติดตามแต่ไม่ใส่วันที่ → ใส่วันนี้ (วว/ดด/ปป พ.ศ.)
@@ -289,21 +335,31 @@
   $('#pendNote').textContent='⏳ มีการแก้ไขจากเว็บ รอ NEXUS ในคอมรับเข้าแฟ้ม';renderPend();prepCard();
  }
  // v2.2.1: หน้าเป้าหมายค้น (แบบเดียวกับหน้าหมายจับ) — ประเภท • ชื่อ ที่อยู่ ภาพ • รายละเอียด • ข้อกฎหมาย • จุดระวังชุดค้น
- function targetText(r){const L=[`🎯 เป้าหมายค้น — ${r.type||''}`,`ชื่อเป้า: ${r.title}`];if(r.address)L.push(`ที่อยู่: ${r.address}`);if(r.person)L.push(`บุคคล: ${r.person}`);if(r.mapUrl)L.push(`แผนที่: ${r.mapUrl}`);
+ function targetText(r){const L=[`🎯 เป้าหมายค้น — ${r.type||''}`,`ชื่อเป้า: ${r.title}`];if(r.status)L.push(`สถานะ: ${r.status}`);if(r.address)L.push(`ที่อยู่: ${r.address}`);if(r.person)L.push(`บุคคล: ${r.person}`);if(r.mapUrl)L.push(`แผนที่: ${r.mapUrl}`);
   for(const [l,v] of r.details||[])L.push(`${l}: ${v}`);if((r.laws||[]).length){L.push('','ข้อกฎหมาย:');r.laws.forEach((x,i)=>L.push(`${i+1}. ${x}`));}if((r.watch||[]).length){L.push('','จุดระวังชุดค้น:');r.watch.forEach(x=>L.push(`• ${x}`));}return L.join('\n');}
- async function openTarget(id){
-  const r=targets().find(x=>x.id===id);if(!r)return;current={...r,isTarget:true,s:{name:r.title,updated:r.updated},text:targetText(r)};show('detail');window.scrollTo(0,0);
-  const sec=(icon,title,body)=>body?`<section class="tg-sec"><h3>${icon} ${esc(title)}</h3>${body}</section>`:'';
+ // R38 (แผนเว็บขั้น 4): รายละเอียดเป้าเต็ม (Timeline • โฟลเดอร์หมายค้น • ช่องหลักทุกช่อง) + อัปเดตความคืบหน้าเป้าได้
+ const tgEdit=()=>!!(index&&index.meta&&index.meta.tEdit);
+ const fmtTime=s=>{const d=new Date(s);return isNaN(d)?String(s||''):d.toLocaleString('th-TH',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});};
+ function renderTarget(){const r=current;if(!r||!r.isTarget)return;
+  const sec=(icon,title,body,cls)=>body?`<section class="tg-sec${cls?' '+cls:''}"><h3>${icon} ${esc(title)}</h3>${body}</section>`:'';
   const details=(r.details||[]).length?`<dl class="tg-dl">${r.details.map(([l,v])=>`<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'';
+  const sw=r.sw?`<p class="tg-sw"><b>📁 ${esc(r.sw.name)}</b><span class="chip ${r.sw.status==='ค้นแล้ว'?'yes':''}">${esc(r.sw.status||'')}</span>${r.sw.auto?'<small>(จับคู่อัตโนมัติ)</small>':''}</p><p class="tg-docs">${(r.sw.docs||[]).length?r.sw.docs.map(d=>`<span class="chip yes">✓ ${esc(d)}</span>`).join(''):'<span class="chip no">ยังไม่มีเอกสาร 1–6</span>'}</p>`:'';
+  const ev=(r.ev||[]).length?`<ol class="tg-ev">${r.ev.map(x=>`<li class="${x.pend?'pend':''}"><div><b>${esc(x.ty||'บันทึก')}</b><span>${esc(x.d||'')}</span>${x.pend?'<em>⏳ รอเข้าคอม</em>':''}</div><p>${esc(x.x)}</p>${x.s?`<small>${esc(x.s)}</small>`:''}</li>`).join('')}</ol>`:'';
   $('#card').innerHTML=`<div class="nx-web-head"><img src="emblem.jpg" alt=""><div><div class="sys">NEXUS · SEARCH TARGET</div><b>${esc(r.icon||'🎯')} เป้าหมายค้น · ${esc(r.type||'ยังไม่ระบุประเภท')}</b><span>${esc(r.mode)} · ${esc(r.status||'')}</span></div></div>
    <div class="tg-card"><div class="tg-top"><div class="tg-photo" data-tg-photo>${r.p?`<img src="${esc(r.p)}" alt="ภาพเป้า">`:`<span>${esc(r.icon||'🎯')}</span><small>ไม่มีภาพเป้า</small>`}</div>
-    <div class="tg-main"><h2>${esc(r.title)}</h2>${r.address?`<p>🏠 ${esc(r.address)}</p>`:''}${r.person?`<p>👤 ${esc(r.person)}</p>`:''}${r.mapUrl?`<p><a href="${esc(r.mapUrl)}" target="_blank" rel="noopener">📍 เปิดแผนที่</a></p>`:''}${r.hasProduct?'<p class="tg-flag">📦 มีภาพสินค้า / ของที่ตรวจซื้อ (ดูในไฟล์ด้านล่าง)</p>':''}</div></div>
-    ${sec('📋','รายละเอียดเป้า',details)}${sec('📝','ข้อมูลล่าสุด',r.latest?`<p class="tg-pre">${esc(r.latest)}</p>`:'')}
+    <div class="tg-main"><h2>${esc(r.title)}</h2><p class="tg-st"><span class="chip st">${esc(r.status||r.mode)}</span>${r.updated?`<small>อัปเดต ${esc(fmtTime(r.updated))}</small>`:''}</p>${r.address?`<p>🏠 ${esc(r.address)}</p>`:''}${r.person?`<p>👤 ${esc(r.person)}</p>`:''}${r.mapUrl?`<p><a href="${esc(r.mapUrl)}" target="_blank" rel="noopener">📍 เปิดแผนที่</a></p>`:''}${r.hasProduct?'<p class="tg-flag">📦 มีภาพสินค้า / ของที่ตรวจซื้อ (ดูในไฟล์ด้านล่าง)</p>':''}</div></div>
+    ${sec('📝','ผล / ข้อมูลล่าสุด',r.latest?`<p class="tg-pre">${esc(r.latest)}</p>`:'')}
+    ${sec('🗂️','หมายค้น (โฟลเดอร์ 20_งานหมายค้น)',sw)}
+    ${sec('🧾',`Timeline การสืบสวน (${(r.ev||[]).length})`,ev)}
+    ${sec('📋','รายละเอียดเป้า',details)}
     ${sec('⚖️','ข้อกฎหมายที่เกี่ยวข้อง',(r.laws||[]).length?`<ol>${r.laws.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'')}${r.legal?`<p class="tg-pre">${esc(r.legal)}</p>`:''}
     ${sec('⚠️','จุดที่ชุดค้นต้องระวัง',(r.watch||[]).length?`<ul class="tg-watch">${r.watch.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')}</div>`;
-  const files=current.files||[];
+  const files=r.files||[];
   $('#files').innerHTML=files.length?'<b class="files-title">📎 ภาพและเอกสารของเป้า</b>'+files.map((f,i)=>`<div class="file-row"><span>${esc(f.label)}</span><button type="button" data-view="${i}">👁 ดูไฟล์</button><button type="button" class="ghost" data-dl="${i}">⬇️ ดาวน์โหลด</button></div>`).join(''):'<p class="msg">ไม่มีไฟล์แนบของเป้านี้</p>';
-  $('#editBtn').hidden=true;$('#pendNote').hidden=true;$('#edit').hidden=true;cardPrep=null;
+  $('#pendNote').textContent='⏳ มีการอัปเดตเป้าจากเว็บ รอ NEXUS ในคอมรับเข้าแฟ้ม';renderPend();}
+ async function openTarget(id){
+  const r=targets().find(x=>x.id===id);if(!r)return;current={...r,isTarget:true,s:{name:r.title,updated:r.updated},text:targetText(r)};show('detail');window.scrollTo(0,0);
+  renderTarget();setEditOpen(false);$('#editBtn').hidden=!tgEdit();cardPrep=null;
   history.pushState({tid:id},'','#t-'+encodeURIComponent(id));
  }
  async function viewFile(i,download){const f=current.files[i];const btn=document.querySelector(download?`[data-dl="${i}"]`:`[data-view="${i}"]`);const old=btn?btn.textContent:'';if(btn){btn.textContent='กำลังโหลด…';btn.disabled=true;}
