@@ -192,3 +192,20 @@ code{background:#eef3fa;padding:1px 6px;border-radius:6px}
 .edit-cl{display:grid;gap:6px;margin-top:8px}.edit-cl label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;font-size:14px}
 @media(max-width:400px){.edit-row,.edit-cl label{grid-template-columns:1fr}}
 .edit-sub summary{min-height:44px;display:flex;align-items:center;gap:6px}
+/* R37: สรุปแฟ้ม A4 / แบบนำเสนอ + เปิดด้วย Face ID */
+.rep-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border:1px solid #c9d7eb;border-radius:12px;background:#f4f8ff}
+.rep-bar b{flex:1 1 100%;color:var(--navy)}
+.rep-bar button{flex:1;min-width:130px}
+.rep-tabs{display:flex;gap:8px;margin:0 0 8px}
+.rep-tabs button{flex:1;background:#fff;color:var(--navy);border:1px solid #c9d7eb}
+.rep-tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.rep-host{display:block;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #d7e2f1}
+.viewer-bar button.dl{border:0;font:inherit;cursor:pointer}
+.pk-btn{background:#0b1d3a;font-size:17px}
+.pk-or{text-align:center;margin:10px 0 4px}
+.pk-offer{display:grid;gap:6px;margin:0 0 12px;padding:12px 14px;border:2px solid #38bdf8;border-radius:12px;background:#eef8ff}
+.pk-offer b{color:var(--navy)}.pk-offer span{font-size:14px;color:#4a5d75}
+.pk-offer div{display:flex;gap:8px}.pk-offer div button{flex:1}
+.pk-offer .ghost{background:#fff;color:var(--navy);border:1px solid #c9d7eb}
+.rep-host{cursor:zoom-in}.rep-host.big{overflow-x:auto;cursor:zoom-out}
+.rep-hint{margin:0 0 8px;text-align:center}
