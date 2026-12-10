@@ -63,7 +63,7 @@
  }
  const localInbox=[]; // โหมดทดสอบ: เก็บไฟล์ที่จะส่งไว้ในหน่วยความจำ
  async function putInbox(name,bytes){
-  if(local){localInbox.push({name,b64:btoa(String.fromCharCode(...bytes))});return;}
+  if(local){let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+16384));localInbox.push({name,b64:btoa(s)});return;}
   const at=await accessToken();if(!at)throw Object.assign(Error('login'),{status:401});
   const r=await fetch(GRAPH+graphPath('inbox/'+name)+':/content',{method:'PUT',headers:{authorization:'Bearer '+at,'content-type':'application/octet-stream'},body:bytes});
   if(r.status===401||r.status===403){throw Object.assign(Error('write'),{status:401});}
@@ -103,8 +103,9 @@
 
  // ---------- การแก้ที่รอคอมรับ (overlay) ----------
  const FIELDS=['work','wanted','end','latestActionDate','latestAction','expectedProvince','expectedAddress'];
- function overlay(r,set,pending){
+ function overlay(r,set,pending,extra){
   r.e=r.e||{};for(const k of FIELDS)if(k in set)r.e[k]=set[k];
+  if(Array.isArray(r.cl))for(const x of r.cl)if(Array.isArray(x)&&x[3]&&('cl:'+x[3]) in set)x[1]=set['cl:'+x[3]];
   if('work' in set&&set.work)r.s.status=set.work;if('wanted' in set&&set.wanted)r.s.wanted=set.wanted;
   if('expectedProvince' in set)r.s.province=set.expectedProvince||r.s.province;
   if('latestAction' in set)r.s.tracking=set.latestAction;if('latestActionDate' in set)r.s.trackingDate=set.latestActionDate;
@@ -114,7 +115,7 @@
   if(!index||!dek)return;const items=await listInbox();const list=[];
   for(const it of items){try{const e=JSON.parse(new TextDecoder().decode(await aesOpen(dek,it.bytes)));if(e&&e.v===1&&e.id&&e.set)list.push(e);}catch{}}
   list.sort((a,b)=>String(a.at).localeCompare(String(b.at)));
-  for(const e of list){const r=index.records.find(x=>String(x.id)===String(e.id));if(r&&String(e.at)>String(index.at))overlay(r,e.set,true);}
+  for(const e of list){const r=index.records.find(x=>String(x.id)===String(e.id));if(r&&String(e.at)>String(index.at))overlay(r,e.set,true,e);}
  }
 
  // ---------- UI ----------
@@ -167,35 +168,60 @@
    if(run!==thumbRun)return;const img=new Image();img.className='thumb';img.alt='';img.src=u;el.replaceWith(img);}catch{}}}
  let current=null;
  const opt=(list,val)=>{const l=list.slice();if(val&&!l.includes(val))l.unshift(val);return l.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('');};
+ const CL_OPT=[['found','✅ ตรวจแล้วพบ'],['none','⛔ ตรวจแล้วไม่พบ'],['todo','⏳ ยังไม่ตรวจ']];
  function renderEdit(){
   const box=$('#edit');if(!current){box.innerHTML='';return;}
   const M=index.meta||{};if(!M.edit){box.innerHTML='<p class="msg">แก้จากเว็บได้หลังอัปเดตโปรแกรม NEXUS ในคอมเป็นรุ่นล่าสุด</p>';return;}
-  const e=current.e||{};const isEnd=e.work==='สิ้นสุด';
-  box.innerHTML=`<div class="edit"><div class="edit-head"><b>✏️ แก้ไขสถานะ / การติดตาม</b><button type="button" class="ghost" data-edit-close>ปิด</button></div>
+  const e=current.e||{};const isEnd=e.work==='สิ้นสุด';const v2=(+M.edit||0)>=2;
+  const cl=v2&&Array.isArray(current.cl)?current.cl.filter(x=>Array.isArray(x)&&x[3]):[];
+  const net=(M.net&&M.net.length?M.net:['AIS','TRUE','dtac','NT','ไม่ทราบ']);const cats=(M.photoCats&&M.photoCats.length?M.photoCats:['ภาพบุคคล','สถานที่ / แผนที่','อื่น ๆ']);
+  box.innerHTML=`<div class="edit"><div class="edit-head"><b>✏️ แก้ไข / เพิ่มข้อมูล</b><button type="button" class="ghost" data-edit-close>ปิด</button></div>
    <form id="editForm" class="edit-grid">
     <label>สถานะงาน<select name="work">${opt(M.work||DEFAULT_SHOW,e.work)}</select></label>
     <label data-end ${isEnd?'':'hidden'}>ผลเมื่อสิ้นสุด<select name="end">${opt(M.end||[],e.end||'')}</select></label>
     <label>เช็กหมาย<select name="wanted">${opt(M.wanted||[],e.wanted)}</select></label>
     <label class="wide">การติดตามล่าสุด<textarea name="latestAction" rows="2" placeholder="เช่น ลงพื้นที่ตรวจสอบ ไม่พบตัว">${esc(e.latestAction||'')}</textarea></label>
     <label>วันที่<input name="latestActionDate" value="${esc(e.latestActionDate||'')}" placeholder="เว้นว่าง = วันนี้" inputmode="numeric"></label>
+    <label class="wide">จุดที่คาดว่าอยู่<textarea name="expectedAddress" rows="2" placeholder="เช่น บ้านเช่า ซอย… / ที่ทำงาน">${esc(e.expectedAddress||'')}</textarea></label>
+    <label>จังหวัดที่คาดว่าอยู่<input name="expectedProvince" value="${esc(e.expectedProvince||'')}" placeholder="เช่น ชลบุรี"></label>
+    ${v2?`<fieldset class="wide edit-sub"><legend>📞 เพิ่มเบอร์โทร</legend><div class="edit-row"><input name="phNumber" inputmode="tel" maxlength="14" placeholder="08XXXXXXXX" autocomplete="off"><select name="phNet">${net.map(x=>`<option ${x==='ไม่ทราบ'?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input name="phNote" maxlength="200" placeholder="หมายเหตุเบอร์ (เช่น ได้จากเพื่อนบ้าน)"></fieldset>
+    <fieldset class="wide edit-sub"><legend>📷 เพิ่มรูป</legend><input type="file" name="photo" accept="image/*"><img data-photo-prev hidden alt="ตัวอย่างรูป"><div class="edit-row"><select name="photoCat">${cats.map(x=>`<option>${esc(x)}</option>`).join('')}</select><input name="photoNote" maxlength="200" placeholder="คำอธิบายรูป"></div></fieldset>
+    ${cl.length?`<details class="wide edit-sub"><summary>✅ เช็กลิสต์ตรวจสอบ (${cl.filter(x=>x[1]!=='todo').length}/${cl.length})</summary><div class="edit-cl">${cl.map(([l,s,,k])=>`<label>${esc(l)}<select name="cl:${esc(k)}">${CL_OPT.map(([v,tx])=>`<option value="${v}" ${s===v?'selected':''}>${tx}</option>`).join('')}</select></label>`).join('')}</div></details>`:''}`:''}
     <div class="wide edit-actions"><button type="submit">💾 บันทึก</button><span id="editMsg" class="msg" aria-live="polite"></span></div>
-    <p class="wide hint">มือถือแก้ได้แค่สถานะกับการติดตาม — แก้อย่างอื่นที่ NEXUS ในคอม • คอมรับเข้าแฟ้มเองภายในไม่กี่นาที</p>
+    <p class="wide hint">${v2?'เบอร์และรูปเพิ่มเข้าแฟ้มอย่างเดียว ไม่ลบของเดิม • ':''}แก้อย่างอื่นที่ NEXUS ในคอม • คอมรับเข้าแฟ้มเองภายในไม่กี่นาที (ตอนคอมเปิดอยู่)</p>
    </form></div>`;
  }
  function setEditOpen(on){const box=$('#edit');if(on){renderEdit();box.hidden=false;box.scrollIntoView({block:'start',behavior:'smooth'});}else{box.hidden=true;box.innerHTML='';}$('#editBtn').hidden=!!on;}
  function renderPend(){const b=$('#pendNote');if(b)b.hidden=!(current&&current.pend);}
+ // R36: ย่อรูปก่อนส่ง (ด้านยาว ≤1600px, JPEG) — ส่งเร็ว ไม่กิน OneDrive
+ const b64e=bytes=>{let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+16384));return btoa(s);};
+ async function shrink(file){
+  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'}).catch(()=>createImageBitmap(file));const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
+  let q=0.82,blob=null;for(let i=0;i<4;i++){blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&blob.size<=1.2*1024*1024)break;q-=0.15;}
+  if(!blob)throw Error('encode');return {name:String(file.name||'รูป').replace(/\.[^.]+$/,'').slice(0,60)+'.jpg',type:'image/jpeg',b64:b64e(new Uint8Array(await blob.arrayBuffer()))};}
  async function saveEdit(form){
   const msg=$('#editMsg');const fd=new FormData(form);const e=current.e||{};const set={};
   for(const k of FIELDS){if(!fd.has(k))continue;const v=String(fd.get(k)||'').trim();if(k==='end'&&fd.get('work')!=='สิ้นสุด')continue;if(v!==String(e[k]||''))set[k]=v;}
   // R31: เขียนการติดตามแต่ไม่ใส่วันที่ → ใส่วันนี้ (วว/ดด/ปป พ.ศ.)
   if('latestAction' in set&&set.latestAction&&!String(fd.get('latestActionDate')||'').trim()){const d=new Date();set.latestActionDate=`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String((d.getFullYear()+543)%100).padStart(2,'0')}`;}
-  if(!Object.keys(set).length){msg.textContent='ไม่มีอะไรเปลี่ยน';return;}
-  const btn=form.querySelector('button[type=submit]');btn.disabled=true;msg.textContent='กำลังบันทึก…';
-  try{const old={};for(const k of Object.keys(set))old[k]=String(e[k]||''); // R34: ค่าที่เห็นตอนกดแก้ — คอมใช้กันแก้ทับกัน
-   const edit={v:1,id:current.id,at:new Date().toISOString(),base:current.s.updated||'',set,old};
+  // R36: เช็กลิสต์ / เบอร์ / รูป
+  const clPrev={};for(const x of (current.cl||[]))if(Array.isArray(x)&&x[3])clPrev['cl:'+x[3]]=x[1];
+  for(const [k,v] of fd.entries())if(/^cl:\w+$/.test(k)&&typeof v==='string'&&v!==(clPrev[k]||''))set[k]=v;
+  const extra={};const ph=String(fd.get('phNumber')||'').replace(/\D/g,'');
+  if(ph){if(ph.length<9||ph.length>10){msg.textContent='เบอร์โทรต้องมี 9–10 หลัก';return;}extra.addPhones=[{number:ph,network:String(fd.get('phNet')||'ไม่ทราบ'),note:String(fd.get('phNote')||'').trim()}];}
+  const btn=form.querySelector('button[type=submit]');
+  const file=form.querySelector('input[name=photo]')?.files?.[0];
+  if(file){btn.disabled=true;msg.textContent='กำลังย่อรูป…';try{extra.addPhoto={...await shrink(file),category:String(fd.get('photoCat')||'อื่น ๆ'),note:String(fd.get('photoNote')||'').trim()};}catch{btn.disabled=false;msg.textContent='อ่านรูปไม่ได้ ลองรูปอื่น';return;}}
+  if(!Object.keys(set).length&&!extra.addPhones&&!extra.addPhoto){btn.disabled=false;msg.textContent='ไม่มีอะไรเปลี่ยน';return;}
+  btn.disabled=true;msg.textContent='กำลังบันทึก…';
+  try{const old={};for(const k of Object.keys(set))old[k]=k.startsWith('cl:')?String(clPrev[k]||''):String(e[k]||''); // R34: ค่าที่เห็นตอนกดแก้ — คอมใช้กันแก้ทับกัน
+   const edit={v:1,id:current.id,at:new Date().toISOString(),base:current.s.updated||'',set,old,...extra};
    const name=`${Date.now()}-${b64u(crypto.getRandomValues(new Uint8Array(6))).replace(/[^\w]/g,'x')}.enc`;
    await putInbox(name,await aesSeal(dek,new TextEncoder().encode(JSON.stringify(edit))));
-   overlay(current,set,true);setEditOpen(false);renderPend();$('#pendNote').textContent='✓ บันทึกการแก้ไขแล้ว • ⏳ รอ NEXUS ในคอมรับเข้าแฟ้ม';
+   overlay(current,set,true,extra);setEditOpen(false);renderPend();
+   const adds=[extra.addPhones?'เบอร์':'',extra.addPhoto?'รูป':''].filter(Boolean).join(' + ');
+   $('#pendNote').textContent='✓ บันทึกการแก้ไขแล้ว'+(adds?` (เพิ่ม${adds})`:'')+' • ⏳ รอ NEXUS ในคอมรับเข้าแฟ้ม';
   }catch(err){msg.textContent=err.status===401?'ต้องเข้าสู่ระบบ Microsoft ใหม่เพื่ออนุญาตการแก้ไข':'บันทึกไม่สำเร็จ: '+err.message;if(err.status===401){LS.del('nx-scope');setTimeout(()=>{if(confirm('ต้องเข้าสู่ระบบ Microsoft ใหม่ 1 ครั้งเพื่ออนุญาตการแก้ไข — ไปเลยไหม?'))login();},50);}}
   finally{btn.disabled=false;}
  }
@@ -314,7 +340,8 @@
  $('#results').addEventListener('click',e=>{const t=e.target.closest('button[data-tid]');if(t)return openTarget(t.dataset.tid);const b=e.target.closest('button[data-id]');if(b)open(b.dataset.id);});
  $('#files').addEventListener('click',e=>{const v=e.target.closest('[data-view]');if(v)return viewFile(+v.dataset.view,false);const d=e.target.closest('[data-dl]');if(d)return viewFile(+d.dataset.dl,true);});
  $('#edit').addEventListener('submit',e=>{if(e.target.id==='editForm'){e.preventDefault();saveEdit(e.target);}});
- $('#edit').addEventListener('change',e=>{if(e.target.name==='work'){const l=$('#edit [data-end]');if(l)l.hidden=e.target.value!=='สิ้นสุด';}});
+ $('#edit').addEventListener('change',e=>{if(e.target.name==='work'){const l=$('#edit [data-end]');if(l)l.hidden=e.target.value!=='สิ้นสุด';}
+  if(e.target.name==='photo'){const img=$('#edit [data-photo-prev]');const f=e.target.files&&e.target.files[0];if(img){if(img.src)URL.revokeObjectURL(img.src);if(f){img.src=URL.createObjectURL(f);img.hidden=false;}else{img.removeAttribute('src');img.hidden=true;}}}});
  $('#edit').addEventListener('click',e=>{if(e.target.closest('[data-edit-close]'))setEditOpen(false);});
  $('#editBtn').addEventListener('click',()=>setEditOpen(true));
  $('#back').addEventListener('click',()=>history.back());
